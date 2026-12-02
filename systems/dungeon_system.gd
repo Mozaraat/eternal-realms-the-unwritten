@@ -3458,6 +3458,17 @@ func _server_travel(peer: int, action: String) -> void:
 			if from_floor >= 0 or not is_instance_valid(_entrance) or position_value.distance_to(_entrance.global_position) > 8.0:
 				return
 			target_floor = 0
+			# Co-op party join: if a party member is already deeper in the dungeon,
+			# drop entering party members directly onto their active floor.
+			var party_id := str(MMORPGNetwork.peer_party.get(peer, ""))
+			if not party_id.is_empty() and MMORPGNetwork.party_records.has(party_id):
+				for member_v in MMORPGNetwork.party_records[party_id].get("members", []):
+					var member_peer := int(member_v)
+					if member_peer != peer and _peer_floors.has(member_peer):
+						var member_floor := int(_peer_floors[member_peer])
+						if member_floor >= 0 and member_floor < FLOORS:
+							target_floor = member_floor
+							break
 		"advance":
 			if from_floor < 0 or not _cleared_floors.has(str(from_floor)) or not _rooms.has(from_floor):
 				return
@@ -3500,7 +3511,12 @@ func receive_dungeon_travel(f: int, destination: Vector3, records: Dictionary) -
 		_show_floor(f)
 		_apply_dungeon_environment(f)
 		add_to_group("dungeon_active")
-		DungeonExpedition.start_expedition([multiplayer.get_unique_id()])
+		var party_ids: Array = [multiplayer.get_unique_id()]
+		if MMORPGNetwork.is_online() and PartySystem.active and not PartySystem.members.is_empty():
+			party_ids.clear()
+			for m in PartySystem.members:
+				party_ids.append(int(m.get("id", 0)))
+		DungeonExpedition.start_expedition(party_ids)
 		DungeonExpedition.on_floor_entered(f + 1)
 	else:
 		_restore_overworld_environment()

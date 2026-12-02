@@ -24,6 +24,9 @@ uniform float season_autumn = 0.0;
 uniform float season_winter = 0.0;
 uniform float water_level = 0.0;
 uniform float shoreline_moisture : hint_range(0.0, 1.0) = 1.0;
+// Driven by DayNightCycle: warms backlight and adds a rim glow at dawn/dusk.
+uniform float golden_light : hint_range(0.0, 1.0) = 0.0;
+uniform float rim_strength = 0.30;
 
 varying vec3 v_color;
 varying vec3 v_world;
@@ -57,6 +60,10 @@ void vertex() {
 	// faster ripple so a whole canopy never moves as a rigid block.
 	float phase = dot(inst_pos.xz, vec2(0.21, 0.17));
 	float gust = sin(t + phase) * 0.62 + sin(t * 2.3 + phase * 1.7) * 0.24;
+	// Travelling gust fronts roll across whole fields instead of every plant
+	// swaying in place, which is what sells wind at a distance.
+	float frontier = sin(dot(inst_pos.xz, wind_direction) * 0.055 - t * 0.45);
+	gust += frontier * 0.18;
 	float flutter = sin(t * 4.1 + VERTEX.y * 2.3 + phase * 3.1) * 0.12;
 	float h = clamp(VERTEX.y / max(sway_height, 0.001), 0.0, 1.0);
 	float k = sway_amount * h * h * wind_gust;
@@ -115,11 +122,16 @@ void fragment() {
 	float dry_roughness = mix(roughness_value, 0.68, is_leaf * 0.35);
 	ROUGHNESS = mix(dry_roughness, min(dry_roughness, 0.36), wetness * mix(0.25, 0.70, is_rock));
 	SPECULAR = mix(mix(0.18, 0.30, is_leaf), 0.50, wetness * mix(0.22, 0.65, is_rock));
-	// Wrapped translucency: light glowing through leaf edges.
-	BACKLIGHT = col * translucency * (0.72 + 0.38 * clump);
+	// Wrapped translucency: golden-hour light glowing through leaf and blade edges.
+	// golden_light rises at dawn/dusk so the same canopy turns from cool daylight
+	// green into a lantern of amber edges without any extra draw calls.
+	BACKLIGHT = col * translucency * (0.92 + 0.48 * clump) * (1.0 + golden_light * 1.35);
+	// Fresnel rim catches the low sun on leaf silhouettes and canopy crowns.
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION += col * vec3(1.10, 0.94, 0.72) * rim * rim_strength * golden_light * is_leaf;
 	// Cheap canopy AO: deep interior and undersides read darker.
 	float ao_h = smoothstep(0.0, 0.62, v_height01);
-	AO = mix(1.0, mix(0.55, 1.0, ao_h), ao_strength * clamp(is_leaf + is_rock * 0.25, 0.0, 1.0));
+	AO = mix(1.0, mix(0.46, 1.0, ao_h), ao_strength * clamp(is_leaf + is_rock * 0.25, 0.0, 1.0));
 
 	// ---- micro relief (skipped when far — 3x fbm2 is expensive fill-rate) ----
 	if (fade > 0.08 && normal_strength > 0.01) {

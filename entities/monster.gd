@@ -140,6 +140,8 @@ var _bleed_tick: float = 0.0
 var _bleed_damage: float = 0.0
 var _bleed_source: Node = null
 var _maturity_warn_ms: int = 0
+var _threat_table: Dictionary = {}
+var _current_threat_target: Node3D = null
 
 # Anatomy drives what the crosshair can find, how much a precise hit is worth,
 # and which parts can actually be cut away. Y/height and x/width fractions are
@@ -1894,17 +1896,7 @@ func _physics_process(delta: float) -> void:
 			if raid_boss and next_phase >= 2:
 				_summon_raid_reinforcements(next_phase)
 
-	var player: Node3D = GameManager.player
-	if MMORPGNetwork.is_online() and multiplayer.is_server():
-		var nearest_distance: float = INF
-		for player_variant in get_tree().get_nodes_in_group("player"):
-			var candidate := player_variant as Node3D
-			if not is_instance_valid(candidate):
-				continue
-			var candidate_distance: float = global_position.distance_to(candidate.global_position)
-			if candidate_distance < nearest_distance and candidate_distance <= leash_range * 1.5:
-				nearest_distance = candidate_distance
-				player = candidate
+	var player: Node3D = _pick_aggro_target(delta)
 	# Monsters can threaten isolated travellers and NPCs, but settlement
 	# defenders should not be dragged out of their protected home radius.
 	var nearest_npc: Node3D = null
@@ -1922,15 +1914,9 @@ func _physics_process(delta: float) -> void:
 		if npc_distance < nearest_npc_distance:
 			nearest_npc_distance = npc_distance
 			nearest_npc = npc
-	if nearest_npc != null and (player == null or not is_instance_valid(player) or global_position.distance_to(player.global_position) > nearest_npc_distance):
+	if nearest_npc != null and (player == null or not is_instance_valid(player) or (_threat_table.is_empty() and global_position.distance_to(player.global_position) > nearest_npc_distance)):
 		player = nearest_npc
-	var player_alive: bool = false
-	if player != null and is_instance_valid(player):
-		var ph: Variant = player.get("health")
-		if ph == null:
-			player_alive = true
-		elif not bool(ph.get("is_dead")):
-			player_alive = true
+	var player_alive: bool = _is_player_candidate_alive(player)
 	# The starting valley is where mortals learn to survive. Hostiles lose the
 	# scent of anyone standing inside the rookie radius instead of trailing
 	# them into the village.
@@ -2486,6 +2472,44 @@ func _begin_raid_special(target: Node3D) -> void:
 			edge_shape.scale = edge_shape.scale * Vector3(1.045, 1.15, 1.045)
 			warning.add_child(edge_shape)
 	EventBus.toast.emit("RAID WARNING — %s prepares %s! Move now!" % [display_name, _raid_special_pattern.replace("_", " ").to_upper()], "warning")
+	if MMORPGNetwork.is_online() and multiplayer.is_server() and has_meta("mmo_world_entity_id"):
+		MMORPGNetwork.server_broadcast_raid_telegraph(str(get_meta("mmo_world_entity_id", "")), _raid_special_pattern, global_position, _raid_target_snapshot, _boss_phase)
+
+func show_network_raid_telegraph(pattern: String, origin_pos: Vector3, target_pos: Vector3, phase: int) -> void:
+	if MMORPGNetwork.is_authority():
+		return
+	_raid_special_pattern = pattern
+	_raid_target_snapshot = target_pos
+	_boss_phase = phase
+	_clear_raid_telegraph()
+	var warning := Node3D.new()
+	warning.name = "RaidBossAttackTelegraph"
+	get_parent().add_child(warning)
+	warning.global_position = origin_pos + Vector3(0, 0.12, 0)
+	_raid_telegraph = warning
+	var danger := Color(1.0, 0.22, 0.10).lerp(body_color, 0.28)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(danger.r, danger.g, danger.b, 0.58)
+	material.emission_enabled = true
+	material.emission = danger
+	material.emission_energy_multiplier = 2.0
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	match pattern:
+		"ring_slam", "spore_cloud", "grave_pulse", "frost_ring", "tide_surge":
+			var ring := MeshInstance3D.new(); var torus := TorusMesh.new(); torus.inner_radius = 0.9; torus.outer_radius = 1.0; ring.mesh = torus; ring.material_override = material
+			ring.scale = Vector3(15.0 if pattern == "ring_slam" else 13.0, 1.0, 15.0 if pattern == "ring_slam" else 13.0); warning.add_child(ring)
+		"void_lance", "bronze_lance", "void_fold":
+			var dir: Vector3 = (target_pos - origin_pos); dir.y = 0.0; dir = dir.normalized() if dir.length_squared() > 0.001 else Vector3.FORWARD
+			var lane := MeshInstance3D.new(); var lm := BoxMesh.new(); lm.size = Vector3(6.4, 0.1, 28.0); lane.mesh = lm; lane.material_override = material
+			lane.position = dir * 14.0; lane.rotation.y = atan2(-dir.x, -dir.z); warning.add_child(lane)
+		"cross_burst", "prism_split", "astral_orbit":
+			for axis in range(2):
+				var lane := MeshInstance3D.new(); var lm := BoxMesh.new(); lm.size = Vector3(4.6, 0.08, 25.0) if axis == 0 else Vector3(25.0, 0.08, 4.6); lane.mesh = lm; lane.material_override = material; warning.add_child(lane)
+		_:
+			var ring := MeshInstance3D.new(); var torus := TorusMesh.new(); torus.inner_radius = 0.9; torus.outer_radius = 1.0; ring.mesh = torus; ring.material_override = material; ring.scale = Vector3(10.0, 1.0, 10.0); warning.add_child(ring)
+	EventBus.toast.emit("RAID WARNING — %s prepares %s! Move now!" % [display_name, pattern.replace("_", " ").to_upper()], "warning")
+	get_tree().create_timer(2.4).timeout.connect(_clear_raid_telegraph)
 
 func _target_flag(target: Node, property_name: String) -> bool:
 	# Monsters can lock onto NPCs as well as the player, and only the player
@@ -2971,6 +2995,8 @@ func _apply_damage(amount: float, source: Node, crit: bool, element: String) -> 
 	dn.setup(effective_amount, crit)
 	VFX.burst(self, global_position + Vector3(0, 0.7, 0), body_color.lightened(0.25), 12, 4.5, 0.05)
 	if source is Node3D and state != State.DEAD:
+		if (source as Node3D).is_in_group("player"):
+			register_threat(source as Node3D, effective_amount)
 		var away: Vector3 = global_position - (source as Node3D).global_position
 		away.y = 0.0
 		if away.length() > 0.01:
@@ -2979,6 +3005,73 @@ func _apply_damage(amount: float, source: Node, crit: bool, element: String) -> 
 		if not _react_to_hurt(effective_amount):
 			state = State.CHASE
 	EventBus.entity_damaged.emit(self, effective_amount, source)
+
+func register_threat(attacker: Node3D, amount: float) -> void:
+	if attacker == null or not is_instance_valid(attacker) or amount <= 0.0:
+		return
+	var mult := 1.35 if bool(attacker.get("guarding")) else 1.0
+	var id := attacker.get_instance_id()
+	var entry: Dictionary = _threat_table.get(id, {"node": attacker, "threat": 0.0, "last_hit": 0.0})
+	entry["node"] = attacker
+	entry["threat"] = float(entry.get("threat", 0.0)) + amount * mult
+	entry["last_hit"] = Time.get_ticks_msec() / 1000.0
+	_threat_table[id] = entry
+
+func _is_player_candidate_alive(candidate: Node) -> bool:
+	if candidate == null or not is_instance_valid(candidate):
+		return false
+	if candidate is MMORPGNetworkAvatar:
+		return MMORPGNetwork.is_peer_alive((candidate as MMORPGNetworkAvatar).peer_id)
+	var ph: Variant = candidate.get("health")
+	if ph == null:
+		return true
+	return not bool(ph.get("is_dead"))
+
+func _pick_aggro_target(delta: float) -> Node3D:
+	for id_key in _threat_table.keys():
+		var entry: Dictionary = _threat_table[id_key]
+		var node := entry.get("node") as Node3D
+		if not _is_player_candidate_alive(node) or global_position.distance_to(node.global_position) > leash_range * 1.65:
+			_threat_table.erase(id_key)
+		else:
+			entry["threat"] = maxf(0.0, float(entry.get("threat", 0.0)) - delta * 1.5)
+			if float(entry["threat"]) <= 0.05:
+				_threat_table.erase(id_key)
+			else:
+				_threat_table[id_key] = entry
+
+	if MMORPGNetwork.is_online() and multiplayer.is_server():
+		var best_threat_node: Node3D = null
+		var best_threat := -1.0
+		var current_threat := -1.0
+		for entry_v in _threat_table.values():
+			var entry: Dictionary = entry_v
+			var cand := entry.get("node") as Node3D
+			var thr := float(entry.get("threat", 0.0))
+			if cand == _current_threat_target:
+				current_threat = thr
+			if thr > best_threat:
+				best_threat = thr
+				best_threat_node = cand
+		if best_threat_node != null:
+			if _current_threat_target != null and is_instance_valid(_current_threat_target) and current_threat > 0.0 and best_threat < current_threat * 1.15:
+				return _current_threat_target
+			_current_threat_target = best_threat_node
+			return best_threat_node
+		var nearest_online: Node3D = null
+		var nearest_dist := INF
+		for p_v in get_tree().get_nodes_in_group("player"):
+			var cand := p_v as Node3D
+			if not _is_player_candidate_alive(cand):
+				continue
+			var d := global_position.distance_to(cand.global_position)
+			if d < nearest_dist and d <= leash_range * 1.5:
+				nearest_dist = d
+				nearest_online = cand
+		_current_threat_target = nearest_online
+		return nearest_online
+
+	return GameManager.player
 
 func _record_elemental_observation(element: String, resistance: float, source: Node) -> void:
 	if absf(resistance) < 0.18:
@@ -3206,12 +3299,19 @@ func _on_died(source: Node) -> void:
 			campaign.campaign[own_id] = status
 	VFX.burst(get_parent(), global_position + Vector3(0, 0.6, 0), body_color, 28 if is_boss else 18, 7.0, 0.1)
 	PlayerData.stats["kills"] = int(PlayerData.stats.get("kills", 0)) + 1
-	if source == GameManager.player:
-		var monster_level: int = maxi(level, 1)
-		var rank_mult: float = [1.0, 1.5, 2.2][clampi(growth_rank, 0, 2)]
-		var xp_reward: float = (8.0 + float(monster_level) * 9.0) * PlayerData.xp_reward_multiplier(monster_level) * rank_mult
-		if is_boss:
-			xp_reward *= 8.0
+	var monster_level: int = maxi(level, 1)
+	var rank_mult: float = [1.0, 1.5, 2.2][clampi(growth_rank, 0, 2)]
+	var xp_reward: float = (8.0 + float(monster_level) * 9.0) * PlayerData.xp_reward_multiplier(monster_level) * rank_mult
+	if is_boss:
+		xp_reward *= 8.0
+	if MMORPGNetwork.is_online() and multiplayer.is_server():
+		var killer_peer := MMORPGNetwork.get_node_peer_id(source)
+		if killer_peer <= 0:
+			killer_peer = MMORPGNetwork.active_combat_peer
+		if killer_peer <= 0 and _current_threat_target != null:
+			killer_peer = MMORPGNetwork.get_node_peer_id(_current_threat_target)
+		MMORPGNetwork.server_award_kill_rewards(global_position, killer_peer, xp_reward, quest_tag, is_boss, int(get_meta("dungeon_floor", -1)), display_name)
+	elif source == GameManager.player:
 		PlayerData.add_xp(xp_reward, "kill")
 	var sg: Node = get_tree().get_first_node_in_group("settlement_growth")
 	if sg and sg.has_method("add_progress"):

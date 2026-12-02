@@ -276,8 +276,7 @@ func _on_party_invite_received(party_id: String, leader_name: String) -> void:
 
 func _on_trade_invitation_received(trade_id: String, initiator_name: String) -> void:
 	trade_id_input.text = trade_id
-	trade_status_label.text = "Invitation from %s. Accept it to open the exchange." % initiator_name
-	panel.visible = true
+	trade_status_label.text = "Invitation from %s. Accept via the Trade prompt or here." % initiator_name
 
 func _on_trade_status_changed(trade_id: String, message: String, success: bool) -> void:
 	if trade_id_input and (trade_id_input.text.is_empty() or trade_id_input.text == trade_id):

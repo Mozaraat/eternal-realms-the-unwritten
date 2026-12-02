@@ -29,9 +29,24 @@ func _ready() -> void:
 	character_model = CharacterModel.new()
 	character_model.name = "CultivatorModel"
 	add_child(character_model)
-	var robes: Array[Color] = [Color(0.20, 0.48, 0.66), Color(0.48, 0.25, 0.62), Color(0.23, 0.52, 0.38), Color(0.68, 0.36, 0.20), Color(0.30, 0.34, 0.58)]
+	var robes: Array[Color] = [Color(0.18, 0.28, 0.24), Color(0.28, 0.22, 0.34), Color(0.22, 0.30, 0.22), Color(0.38, 0.24, 0.18), Color(0.22, 0.26, 0.34)]
 	var robe_color: Color = robes[absi(peer_id) % robes.size()]
-	character_model.build({"skin": CharacterModel.SKIN_TONES[absi(peer_id + 1) % CharacterModel.SKIN_TONES.size()], "hair": Color(0.18, 0.12, 0.09), "hair_style": "short", "shirt": robe_color, "pants": Color(0.24, 0.21, 0.19), "boots": Color(0.16, 0.12, 0.09), "accent": robe_color.lightened(0.38), "robe": true})
+	character_model.build({"skin": CharacterModel.SKIN_TONES[absi(peer_id + 1) % CharacterModel.SKIN_TONES.size()], "hair": Color(0.18, 0.12, 0.09), "hair_style": "short", "shirt": robe_color, "pants": Color(0.20, 0.18, 0.16), "boots": Color(0.14, 0.11, 0.08), "accent": Color(0.62, 0.48, 0.26), "cape": true, "cape_color": robe_color.darkened(0.25), "robe": true})
+
+func play_network_action(action: String, style: String = "slash", side: float = 1.0) -> void:
+	if character_model == null:
+		return
+	match action:
+		"attack":
+			character_model.play_attack(side, false, style)
+		"cast":
+			character_model.play_cast()
+		"roll":
+			character_model.play_roll()
+		"parry":
+			character_model.play_parry()
+		"kick":
+			character_model.play_kick()
 
 func _update_label() -> void:
 	if name_tag:

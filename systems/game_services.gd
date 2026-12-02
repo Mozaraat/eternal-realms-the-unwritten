@@ -319,7 +319,7 @@ func _build_menu() -> void:
 		_apply_settings())
 	box.add_child(_fs_check)
 
-	box.add_child(_caption("Graphics quality (every launch starts Low)"))
+	box.add_child(_caption("Graphics quality (boots Balanced)"))
 	_quality_option = OptionButton.new()
 	_quality_option.custom_minimum_size = Vector2(0, 32)
 	_quality_option.add_theme_color_override("font_color", UIKit.TEXT)

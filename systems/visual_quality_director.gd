@@ -2,8 +2,10 @@
 ## DayNightCycle owns the live sky and weather atmosphere; this node must not replace it.
 extends Node
 
-## Every launch starts at Low; the pause menu (or F10) raises it for the session.
-@export_enum("Cinematic", "High", "Balanced", "Performance") var quality_preset: String = "Performance"
+## Boots at Balanced so the signature volumetric atmosphere is present from the
+## first frame; the pause menu (or F10) moves it. Performance is still available
+## for very weak GPUs, and WorldGovernor trims resolution independently.
+@export_enum("Cinematic", "High", "Balanced", "Performance") var quality_preset: String = "Balanced"
 
 func _ready() -> void:
 	call_deferred("_apply_environment")

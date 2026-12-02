@@ -89,6 +89,24 @@ func _ready() -> void:
 			if shot_name.contains("plaque_close") or shot_name.contains("clue_close") or shot_name.contains("residential_beds"):
 				closeup_shots.append(shot)
 		_shots = closeup_shots
+	# Focus a single framing by name substring, e.g. --shot=rainforest_floor.
+	for arg in args:
+		if arg.begins_with("--shot="):
+			var wanted := arg.trim_prefix("--shot=")
+			var named_shots: Array = []
+			for shot in _shots:
+				if str(shot["name"]).contains(wanted):
+					named_shots.append(shot)
+			if not named_shots.is_empty():
+				_shots = named_shots
+	# Review the same framing at any hour: --time=0.72 is golden hour, 0.88 night.
+	for arg in args:
+		if arg.begins_with("--time="):
+			var override_time := float(arg.trim_prefix("--time="))
+			var suffix := "_t%03d" % roundi(override_time * 100.0)
+			for shot in _shots:
+				shot["time"] = override_time
+				shot["name"] = str(shot["name"]) + suffix
 	get_window().mode = Window.MODE_WINDOWED
 	get_window().size = Vector2i(1280, 720)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
@@ -97,6 +115,13 @@ func _ready() -> void:
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	_main = packed.instantiate() as Node3D
 	add_child(_main)
+	# Art review shots want the full-resolution image, not the performance
+	# governor's adaptive downgrade. Freeze it at tier 0 for the capture.
+	var governor := get_node_or_null("/root/WorldGovernor")
+	if governor != null:
+		governor.set_process(false)
+		if governor.has_method("force_tier"):
+			governor.call("force_tier", 0)
 	for child in _main.get_children():
 		if child is CanvasLayer:
 			child.visible = false

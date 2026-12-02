@@ -116,6 +116,9 @@ var _parry_duration: float = 0.34
 var _blink_timer: float = 2.2
 var _blink_t: float = -1.0
 var attack_duration: float = 0.45
+var _last_facing_yaw: float = 0.0
+var _turn_lean: float = 0.0
+var _cape_mat: ShaderMaterial = null
 var _flash_tween: Tween
 var _flash_saved: Array = []
 
@@ -406,13 +409,26 @@ func build(c: Dictionary) -> void:
 		_box(torso, Vector3(0.13, 0.02, 0.02), m_accent, Vector3(0, 0.155, -0.145 * bulk))
 
 	# Cape / cloak: a curved cloth sheet hung from the shoulders.
+	_cape_mat = null
 	if bool(_c("cape", false)):
 		_cape_root = Node3D.new()
 		_cape_root.position = Vector3(0, 0.5, 0.145)
 		torso.add_child(_cape_root)
-		var cape_mat: StandardMaterial3D = _mat_cloth(_c("cape_color", shirt.darkened(0.25)))
-		cape_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		cape_mat.roughness = 0.92
+		var cape_col: Color = _c("cape_color", shirt.darkened(0.25))
+		var cape_shader := load("res://shaders/cape_cloth.gdshader") as Shader
+		var cape_mat: Material
+		if cape_shader != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = cape_shader
+			sm.set_shader_parameter("cloth_color", cape_col)
+			sm.set_shader_parameter("weave_normal", _weave_normal())
+			_cape_mat = sm
+			cape_mat = sm
+		else:
+			var std_cape := _mat_cloth(cape_col)
+			std_cape.cull_mode = BaseMaterial3D.CULL_DISABLED
+			std_cape.roughness = 0.92
+			cape_mat = std_cape
 		_add(_cape_root, _cape_mesh(0.34 * bulk, 0.52 * bulk, 0.98, 0.16), cape_mat, Vector3.ZERO)
 		_cyl(_cape_root, 0.02, 0.035, 0.06, m_accent, Vector3(-0.09, -0.03, 0.0), 8)
 		_cyl(_cape_root, 0.02, 0.035, 0.06, m_accent, Vector3(0.09, -0.03, 0.0), 8)
@@ -1629,6 +1645,41 @@ func _flush_bone_rotations() -> void:
 # ---------------------------------------------------------------------------
 # Mesh helpers
 # ---------------------------------------------------------------------------
+static var _weave_normal_tex: ImageTexture = null
+static var _grain_normal_tex: ImageTexture = null
+
+static func _weave_normal() -> ImageTexture:
+	if _weave_normal_tex != null:
+		return _weave_normal_tex
+	var size := 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		for x in range(size):
+			var u := float(x) * TAU / 4.0
+			var v := float(y) * TAU / 4.0
+			var warp := sin(u) * cos(v * 0.5)
+			var weft := cos(v) * sin(u * 0.5)
+			var nx := clampf(0.5 + warp * 0.16, 0.0, 1.0)
+			var ny := clampf(0.5 + weft * 0.16, 0.0, 1.0)
+			img.set_pixel(x, y, Color(nx, ny, 0.96))
+	_weave_normal_tex = ImageTexture.create_from_image(img)
+	return _weave_normal_tex
+
+static func _grain_normal() -> ImageTexture:
+	if _grain_normal_tex != null:
+		return _grain_normal_tex
+	var size := 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		for x in range(size):
+			var fx := float(x)
+			var fy := float(y)
+			var nx := clampf(0.5 + sin(fx * 0.9 + sin(fy * 0.45) * 1.4) * 0.13, 0.0, 1.0)
+			var ny := clampf(0.5 + cos(fy * 0.85 + sin(fx * 0.5) * 1.2) * 0.13, 0.0, 1.0)
+			img.set_pixel(x, y, Color(nx, ny, 0.96))
+	_grain_normal_tex = ImageTexture.create_from_image(img)
+	return _grain_normal_tex
+
 func _mat(color: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
@@ -1637,47 +1688,62 @@ func _mat(color: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMater
 	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	if metal < 0.4:
 		m.rim_enabled = true
-		m.rim = 0.09 if rough < 0.7 else 0.045
-		m.rim_tint = 0.55 if rough < 0.6 else 0.28
+		m.rim = 0.08 if rough < 0.7 else 0.04
+		m.rim_tint = 0.48 if rough < 0.6 else 0.25
 	_mats.append(m)
 	return m
 
 func _mat_skin(color: Color) -> StandardMaterial3D:
-	var m: StandardMaterial3D = _mat(color, 0.68)
+	var m: StandardMaterial3D = _mat(color, 0.64)
 	m.subsurf_scatter_enabled = true
-	m.subsurf_scatter_strength = 0.16
+	m.subsurf_scatter_strength = 0.22
 	m.subsurf_scatter_skin_mode = true
-	m.metallic_specular = 0.32
-	m.rim = 0.08
-	m.rim_tint = 0.6
+	m.metallic_specular = 0.34
+	m.rim = 0.09
+	m.rim_tint = 0.55
 	return m
 
 func _mat_hair(color: Color) -> StandardMaterial3D:
-	var m: StandardMaterial3D = _mat(color, 0.42)
+	var m: StandardMaterial3D = _mat(color, 0.45)
 	m.clearcoat_enabled = true
-	m.clearcoat = 0.18
-	m.clearcoat_roughness = 0.45
-	m.metallic_specular = 0.5
-	m.rim = 0.1
-	m.rim_tint = 0.45
+	m.clearcoat = 0.16
+	m.clearcoat_roughness = 0.48
+	m.metallic_specular = 0.48
+	m.rim = 0.09
+	m.rim_tint = 0.42
 	return m
 
 func _mat_cloth(color: Color) -> StandardMaterial3D:
-	var m: StandardMaterial3D = _mat(color, 0.9)
-	m.metallic_specular = 0.28
+	var m: StandardMaterial3D = _mat(color, 0.92)
+	m.metallic_specular = 0.22
+	m.normal_enabled = true
+	m.normal_texture = _weave_normal()
+	m.normal_scale = 0.35
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(4.5, 4.5, 4.5)
 	return m
 
 func _mat_leather(color: Color) -> StandardMaterial3D:
-	var m: StandardMaterial3D = _mat(color, 0.68)
-	m.metallic_specular = 0.5
+	var m: StandardMaterial3D = _mat(color, 0.64)
+	m.metallic_specular = 0.46
 	m.clearcoat_enabled = true
-	m.clearcoat = 0.18
-	m.clearcoat_roughness = 0.5
+	m.clearcoat = 0.14
+	m.clearcoat_roughness = 0.52
+	m.normal_enabled = true
+	m.normal_texture = _grain_normal()
+	m.normal_scale = 0.42
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(3.8, 3.8, 3.8)
 	return m
 
 func _mat_metal(color: Color) -> StandardMaterial3D:
-	var m: StandardMaterial3D = _mat(color, 0.34, 0.82)
-	m.metallic_specular = 0.6
+	var m: StandardMaterial3D = _mat(color, 0.38, 0.84)
+	m.metallic_specular = 0.62
+	m.normal_enabled = true
+	m.normal_texture = _grain_normal()
+	m.normal_scale = 0.22
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(5.0, 5.0, 5.0)
 	return m
 
 func _add(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
@@ -2220,6 +2286,12 @@ func _process(delta: float) -> void:
 			r_arm = lerpf(r_arm, -2.1 - reach * 0.45, sb)
 			bob = lerpf(bob, reach * 0.025, sb)
 			lean = lerpf(lean, 0.2, sb)
+	var yaw_now := global_rotation.y
+	var yaw_delta := wrapf(yaw_now - _last_facing_yaw, -PI, PI)
+	_last_facing_yaw = yaw_now
+	var target_turn_lean := clampf(yaw_delta / maxf(delta, 0.001) * 0.025, -0.18, 0.18) * clampf(_move, 0.0, 1.0)
+	_turn_lean = lerpf(_turn_lean, target_turn_lean, clampf(delta * 8.0, 0.0, 1.0))
+
 	leg_l.rotation.x = l_leg
 	leg_r.rotation.x = r_leg
 	knee_l.rotation.x = l_knee
@@ -2228,6 +2300,7 @@ func _process(delta: float) -> void:
 	body_root.position.y = -0.16 * _stealth_pose + bob
 	torso.rotation.x = 0.14 * _stealth_pose + lean
 	torso.rotation.y = -s * 0.07 * _move * (1.0 - _state_blend)
+	torso.rotation.z = _turn_lean
 	# breathing / idle sway
 	var idle_time: float = _time + _idle_phase
 	var breathe: float = sin(idle_time * 1.9) * 0.012
@@ -2287,10 +2360,13 @@ func _process(delta: float) -> void:
 		arm_r.rotation.x += 0.32 * lk
 		body_root.position.y -= 0.12 * lk
 
-	# Cloth follows the body with a soft, delayed sway.
+	# Cloth follows the body with layered shader ripple and banking inertia.
 	if _cape_root:
-		_cape_root.rotation.x = -0.06 - _move * 0.2 + sin(_time * 2.2) * 0.012
-		_cape_root.rotation.z = sin(_phase * 0.5) * 0.025 * _move
+		_cape_root.rotation.x = -0.05 - _move * 0.18 + sin(_time * 2.1) * 0.014
+		_cape_root.rotation.z = sin(_phase * 0.5) * 0.028 * _move - _turn_lean * 0.9
+		if _cape_mat:
+			_cape_mat.set_shader_parameter("move_speed", clampf(_move, 0.0, 1.8))
+			_cape_mat.set_shader_parameter("sway_bias", _turn_lean * 4.5)
 	if _skirt_root:
 		_skirt_root.rotation.x = -0.035 * _move + sin(_phase * 0.45) * 0.018 * _move
 		_skirt_root.rotation.z = sin(_phase * 0.5) * 0.03 * _move
@@ -2535,6 +2611,16 @@ func _process(delta: float) -> void:
 		torso.rotation.y = twist
 		if not _stealth_attack and not _attack_style in ["overhead", "heavy", "breaker", "worldsplitter", "hamstring", "line_thrust"]:
 			torso.rotation.x = lerpf(0.0, 0.18, strike) * (1.0 - recover)
+		# Grounded lunge step & hip weight transfer during combat swings
+		if not _stealth_attack and not _attack_style in ["heavy", "worldsplitter", "hamstring", "ranged", "draw", "volley"]:
+			var lunge := sin(clampf((t - windup_end * 0.4) / 0.55, 0.0, 1.0) * PI)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.34 * lunge, 0.78)
+			knee_l.rotation.x = lerpf(knee_l.rotation.x, 0.44 * lunge, 0.78)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.30 * lunge, 0.78)
+			knee_r.rotation.x = lerpf(knee_r.rotation.x, 0.16 * lunge, 0.78)
+			body_root.position.y -= 0.075 * lunge
+			if not _attack_style in ["riposte", "sweep", "breaker", "guard_thrust", "line_thrust", "skyfall"]:
+				arm_l.rotation.x = lerpf(arm_l.rotation.x, 0.25 * lunge - 0.28, 0.65)
 		if not _impact_sent and t >= impact_t:
 			_impact_sent = true
 			attack_impact.emit()
@@ -2569,26 +2655,35 @@ func _process(delta: float) -> void:
 		_roll_t += delta
 		var rt: float = clampf(_roll_t / _roll_duration, 0.0, 1.0)
 		var tuck: float = sin(rt * PI)
-		body_root.position.y += 0.9 * tuck
-		body_root.rotation.x = -TAU * ease(rt, 0.4)
-		leg_l.rotation.x = -1.2 * tuck
-		leg_r.rotation.x = -1.2 * tuck
-		knee_l.rotation.x = 1.5 * tuck
-		knee_r.rotation.x = 1.5 * tuck
-		torso.rotation.x += 0.6 * tuck
-		arm_l.rotation.x = -0.8 * tuck
-		arm_r.rotation.x = -0.8 * tuck
+		var arc := sin(clampf(rt / 0.85, 0.0, 1.0) * PI)
+		body_root.position.y += 0.72 * tuck
+		body_root.rotation.x = -TAU * ease(rt, 0.55)
+		body_root.rotation.z = 0.24 * arc
+		leg_l.rotation.x = -1.35 * tuck
+		leg_r.rotation.x = -1.15 * tuck
+		knee_l.rotation.x = 1.75 * tuck
+		knee_r.rotation.x = 1.65 * tuck
+		torso.rotation.x += 0.75 * tuck
+		arm_l.rotation.x = -1.05 * tuck
+		arm_r.rotation.x = -0.95 * tuck
+		elbow_l.rotation.x = -1.2 * tuck
+		elbow_r.rotation.x = -1.2 * tuck
 		if rt >= 1.0:
 			_roll_t = -1.0
 			body_root.rotation.x = 0.0
+			body_root.rotation.z = 0.0
 	if _cast_t >= 0.0:
 		_cast_t += delta
 		var ct: float = clampf(_cast_t / _cast_duration, 0.0, 1.0)
-		var raise: float = sin(ct * PI)
-		arm_r.rotation.x = -1.9 * raise
-		elbow_r.rotation.x = -0.7 * raise
-		arm_l.rotation.x = -1.25 * raise
-		elbow_l.rotation.x = -0.35 * raise
-		torso.rotation.x = -0.12 * raise
+		var gather: float = sin(clampf(ct / 0.45, 0.0, 1.0) * PI)
+		var release: float = sin(clampf((ct - 0.32) / 0.68, 0.0, 1.0) * PI)
+		arm_r.rotation.x = -1.05 * gather - 1.65 * release
+		elbow_r.rotation.x = -1.25 * gather - 0.25 * release
+		arm_l.rotation.x = -0.95 * gather - 1.05 * release
+		elbow_l.rotation.x = -1.10 * gather - 0.35 * release
+		arm_r.rotation.z = 0.28 * release
+		arm_l.rotation.z = -0.22 * release
+		torso.rotation.y = 0.24 * gather - 0.32 * release
+		torso.rotation.x = -0.10 * gather + 0.14 * release
 		if ct >= 1.0:
 			_cast_t = -1.0

@@ -6,12 +6,17 @@ signal world_roster_changed(roster: Dictionary)
 signal party_invite_received(party_id: String, leader_name: String)
 signal trade_invitation_received(trade_id: String, initiator_name: String)
 signal trade_status_changed(trade_id: String, message: String, success: bool)
+signal trade_session_updated(trade_id: String, summary: Dictionary)
+signal trade_closed(trade_id: String, reason: String, completed: bool)
 signal sect_economy_result_received(payload: Dictionary, success: bool, error_message: String)
+signal chat_message_received(channel: String, sender_name: String, message: String, sender_peer: int)
+signal guild_registry_updated(guilds: Dictionary, my_guild_id: String)
 
 const DEFAULT_PORT: int = 24560
 const MAX_CLIENTS: int = 128
 const SINGLE_WORLD_ID: String = "eternal-realms-one-world"
 const CHARACTER_DIR: String = "user://mmorpg_characters"
+const GUILD_SAVE_PATH: String = "user://mmorpg_guilds.json"
 const AVATAR_SCENE: PackedScene = preload("res://networking/network_avatar.tscn")
 const MONSTER_SCENE: PackedScene = preload("res://scenes/monster.tscn")
 const NPC_SCENE: PackedScene = preload("res://scenes/npc.tscn")
@@ -44,6 +49,9 @@ var spell_attunement: Dictionary = {}
 var party_records: Dictionary = {}
 var active_trade_sessions: Dictionary = {}
 var _last_fishing_request_at: Dictionary = {}
+var _chat_request_at: Dictionary = {}
+var server_guilds: Dictionary = {}
+var peer_guilds: Dictionary = {}
 var peer_party: Dictionary = {}
 var _snapshot_clock: float = 0.0
 var _entity_sync_clock: float = 0.0
@@ -214,6 +222,8 @@ func start_host(port: int = DEFAULT_PORT) -> Error:
 		cultivation_states[1] = {"qi": host_qi, "maximum_qi": host_max_qi, "base_capacity": maxf(1.0, host_max_qi - host_cultivation_skill * 0.45), "cultivation_skill": host_cultivation_skill, "xp": 0.0, "last": Time.get_ticks_msec() / 1000.0, "origin": host_position, "active": false, "accum": 0.0}
 	_set_status("Hosting the One World on UDP %d" % port)
 	_notify_network_local("Hosting the One World", "success")
+	_load_server_guilds()
+	_sync_guild_to_peer(1)
 	_broadcast_world_roster()
 	_refresh_peer_count()
 	return OK
@@ -401,6 +411,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		combat_cooldowns.erase(peer_id)
 		_interaction_request_at.erase(peer_id)
 		_peer_heal_request_at.erase(peer_id)
+		_chat_request_at.erase(peer_id)
+		peer_guilds.erase(peer_id)
+		for trade_id in active_trade_sessions.keys():
+			var session: Dictionary = active_trade_sessions[trade_id]
+			if int(session.get("initiator_peer", 0)) == peer_id or int(session.get("target_peer", 0)) == peer_id:
+				_cancel_player_trade(peer_id, str(trade_id), "%s disconnected." % departing_name)
 		accepted_positions.erase(peer_id)
 		accepted_times.erase(peer_id)
 		rpc("despawn_remote_avatar", peer_id)
@@ -614,6 +630,7 @@ func register_character_identity(world_id: String, character_id: String, display
 		life_simulation.call("send_snapshot_to_peer", sender)
 	send_world_monsters_to_peer(sender)
 	MMORPGWorldState.send_snapshot_to_peer(sender)
+	_sync_guild_to_peer(sender)
 	rpc("set_remote_avatar_name", sender, str(peer_characters[sender].get("display_name", "Wanderer")))
 	_broadcast_world_roster()
 	var joined_name: String = str(peer_characters[sender].get("display_name", "Wanderer"))
@@ -1174,6 +1191,8 @@ func server_elemental_spell_action(origin: Vector3, forward: Vector3, reach: flo
 func _server_resolve_elemental_spell(peer_id: int, origin: Vector3, forward: Vector3, reach: float, requested_damage: float, energy_cost: float, affinity_skill: String) -> void:
 	if peer_id != 1 and not peer_characters.has(peer_id):
 		return
+	if not is_peer_alive(peer_id):
+		return
 	if accepted_positions.get(peer_id, origin).distance_to(origin) > 4.0:
 		return
 	var spell_element: String = _element_for_affinity(affinity_skill)
@@ -1196,7 +1215,7 @@ func _server_resolve_elemental_spell(peer_id: int, origin: Vector3, forward: Vec
 	if _server_attunement_allows_echo(peer_id, spell_element, Time.get_ticks_msec() / 1000.0):
 		echo_damage = _server_echo_damage(requested_damage)
 	if echo_damage > 0.0 and spell_target != null:
-		_schedule_elemental_echo(spell_target, echo_damage)
+		_schedule_elemental_echo(spell_target, echo_damage, peer_id)
 	if peer_id == 1:
 		var host_player: Node = world_root.get_node_or_null("Player") if world_root else null
 		if host_player:
@@ -1214,6 +1233,8 @@ func _server_resolve_elemental_spell(peer_id: int, origin: Vector3, forward: Vec
 
 func _server_resolve_combat(peer_id: int, origin: Vector3, forward: Vector3, reach: float, requested_damage: float, skill_id: String = "") -> Node3D:
 	if peer_id != 1 and not peer_characters.has(peer_id):
+		return null
+	if not is_peer_alive(peer_id):
 		return null
 	var accepted: Vector3 = accepted_positions.get(peer_id, origin)
 	if accepted.distance_to(origin) > 4.0:
@@ -1242,10 +1263,12 @@ func _server_resolve_combat(peer_id: int, origin: Vector3, forward: Vector3, rea
 		best_distance = distance
 	if best_target == null:
 		return null
+	var attacker_node: Node3D = get_peer_node(peer_id)
 	active_combat_peer = peer_id
-	best_target.call("take_damage", safe_damage, null)
+	best_target.call("take_damage", safe_damage, attacker_node)
 	active_combat_peer = 0
 	_sync_enemy_health(best_target)
+	server_broadcast_combat_vfx(best_target.global_position, Color(0.95, 0.78, 0.42), safe_damage, false)
 	if peer_id != 1 and skill_id != "" and skill_id.length() <= 48:
 		rpc_id(peer_id, "apply_combat_training", skill_id, 0.12)
 	return best_target
@@ -1297,19 +1320,22 @@ func _server_attunement_allows_echo(peer_id: int, element: String, now: float) -
 
 ## Arcane Echo repeats a share of an online spell's damage a heartbeat later on
 ## the same server-chosen target, so guests get the caster payoff too.
-func _schedule_elemental_echo(target: Node3D, damage: float) -> void:
+func _schedule_elemental_echo(target: Node3D, damage: float, peer_id: int = 0) -> void:
 	if damage < 0.5:
 		return
-	get_tree().create_timer(Arcanist.ECHO_DELAY).timeout.connect(_apply_server_elemental_echo.bind(target, damage))
+	get_tree().create_timer(Arcanist.ECHO_DELAY).timeout.connect(_apply_server_elemental_echo.bind(target, damage, peer_id))
 
-func _apply_server_elemental_echo(target: Node3D, damage: float) -> void:
+func _apply_server_elemental_echo(target: Node3D, damage: float, peer_id: int = 0) -> void:
 	if target == null or not is_instance_valid(target) or not target.has_method("take_damage"):
 		return
 	var health_node: Node = target.get_node_or_null("HealthComponent")
 	if health_node != null and bool(health_node.get("is_dead")):
 		return
-	target.call("take_damage", damage, null)
+	active_combat_peer = peer_id
+	target.call("take_damage", damage, get_peer_node(peer_id))
+	active_combat_peer = 0
 	_sync_enemy_health(target)
+	server_broadcast_combat_vfx(target.global_position, Color(0.55, 0.78, 1.0), damage, true)
 
 @rpc("authority", "reliable")
 func apply_elemental_training(affinity_skill: String) -> void:
@@ -2210,14 +2236,25 @@ func _open_player_trade(initiator_peer: int, target_peer: int) -> void:
 	if p1.distance_to(p2) > 6.0: return
 	var initiator_character := str(peer_characters[initiator_peer].get("character_id", ""))
 	var target_character := str(peer_characters[target_peer].get("character_id", ""))
+	var initiator_name := str(peer_characters[initiator_peer].get("display_name", "Cultivator"))
+	var target_name := str(peer_characters[target_peer].get("display_name", "Cultivator"))
 	var result: Dictionary = await CentralBackend.server_open_trade(initiator_character, target_character)
 	if not bool(result.get("ok", false)): return
 	var trade_id := str(result.get("body", {}).get("trade_id", ""))
 	if trade_id.is_empty(): return
-	active_trade_sessions[trade_id] = {"initiator_peer": initiator_peer, "target_peer": target_peer, "initiator_character": initiator_character, "target_character": target_character, "offers": {}, "confirmed": {}, "offer_details": {}}
-	var initiator_name := str(peer_characters[initiator_peer].get("display_name", "Cultivator"))
-	if initiator_peer > 1: rpc_id(initiator_peer, "receive_trade_status", trade_id, "Invitation sent", true)
-	else: trade_status_changed.emit(trade_id, "Invitation sent to %s." % str(peer_characters[target_peer].get("display_name", "player")), true)
+	active_trade_sessions[trade_id] = {
+		"initiator_peer": initiator_peer,
+		"target_peer": target_peer,
+		"initiator_character": initiator_character,
+		"target_character": target_character,
+		"initiator_name": initiator_name,
+		"target_name": target_name,
+		"offers": {},
+		"confirmed": {},
+		"offer_details": {},
+	}
+	if initiator_peer > 1: rpc_id(initiator_peer, "receive_trade_status", trade_id, "Invitation sent to %s." % target_name, true)
+	else: trade_status_changed.emit(trade_id, "Invitation sent to %s." % target_name, true)
 	if target_peer > 1: rpc_id(target_peer, "receive_trade_invitation", trade_id, initiator_name)
 
 @rpc("authority", "reliable")
@@ -2253,8 +2290,89 @@ func _accept_player_trade(peer_id: int, trade_id: String) -> void:
 	if not bool(result.get("ok", false)):
 		if peer_id > 1: rpc_id(peer_id, "receive_trade_status", trade_id, "Trade invitation expired or unavailable.", false)
 		return
-	if peer_id > 1: rpc_id(peer_id, "receive_trade_status", trade_id, "Trade accepted. Both players can submit an offer.", true)
-	if int(session.initiator_peer) > 1: rpc_id(int(session.initiator_peer), "receive_trade_status", trade_id, "Trade accepted. Both players can submit an offer.", true)
+	var initial_summary := _build_trade_summary(trade_id, session)
+	for participant in [int(session.initiator_peer), int(session.target_peer)]:
+		if participant > 1:
+			rpc_id(participant, "receive_trade_offer_summary", trade_id, initial_summary)
+			rpc_id(participant, "receive_trade_status", trade_id, "Trade accepted. Both players can submit an offer.", true)
+		elif participant == 1 and not dedicated_mode:
+			receive_trade_offer_summary(trade_id, initial_summary)
+			receive_trade_status(trade_id, "Trade accepted. Both players can submit an offer.", true)
+
+func request_cancel_trade(trade_id: String, reason: String = "Trade cancelled.") -> void:
+	if not is_online() or trade_id.is_empty(): return
+	if multiplayer.is_server():
+		_cancel_player_trade(1, trade_id, reason)
+	else:
+		rpc_id(1, "server_request_cancel_trade", trade_id, reason)
+
+@rpc("any_peer", "reliable")
+func server_request_cancel_trade(trade_id: String, reason: String = "Trade cancelled.") -> void:
+	if not multiplayer.is_server(): return
+	_cancel_player_trade(multiplayer.get_remote_sender_id(), trade_id, reason)
+
+func _cancel_player_trade(peer_id: int, trade_id: String, reason: String) -> void:
+	if not active_trade_sessions.has(trade_id):
+		return
+	var session: Dictionary = active_trade_sessions[trade_id]
+	var initiator_peer := int(session.get("initiator_peer", 0))
+	var target_peer := int(session.get("target_peer", 0))
+	if peer_id != initiator_peer and peer_id != target_peer:
+		return
+	active_trade_sessions.erase(trade_id)
+	var clean_reason := reason.substr(0, 96) if not reason.is_empty() else "Trade cancelled."
+	for participant in [initiator_peer, target_peer]:
+		if participant > 1:
+			rpc_id(participant, "receive_trade_closed", trade_id, clean_reason, false)
+		elif participant == 1:
+			trade_closed.emit(trade_id, clean_reason, false)
+
+@rpc("authority", "reliable")
+func receive_trade_closed(trade_id: String, reason: String, completed: bool) -> void:
+	trade_closed.emit(trade_id, reason, completed)
+	EventBus.toast.emit(reason, "success" if completed else "info")
+
+func _build_trade_summary(trade_id: String, session: Dictionary) -> Dictionary:
+	var offer_details: Dictionary = session.get("offer_details", {})
+	return {
+		"trade_id": trade_id,
+		"initiator_peer": int(session.get("initiator_peer", 0)),
+		"target_peer": int(session.get("target_peer", 0)),
+		"initiator_name": str(session.get("initiator_name", "Initiator")),
+		"target_name": str(session.get("target_name", "Partner")),
+		"initiator": offer_details.get("initiator", {"item_count": 0, "items": [], "gold": 0, "confirmed": false}),
+		"target": offer_details.get("target", {"item_count": 0, "items": [], "gold": 0, "confirmed": false}),
+	}
+
+func _describe_peer_offered_items(peer_id: int, item_instance_ids: Array) -> Array:
+	var labels: Array = []
+	var snapshot_slots: Array = []
+	if peer_id == 1:
+		snapshot_slots = PlayerData.slots
+	else:
+		var snap: Variant = peer_last_snapshots.get(peer_id, {})
+		if snap is Dictionary:
+			var raw_slots: Variant = (snap as Dictionary).get("slots", [])
+			if raw_slots is Array:
+				snapshot_slots = raw_slots
+	var by_instance: Dictionary = {}
+	for slot_index in range(snapshot_slots.size()):
+		var item_v: Variant = snapshot_slots[slot_index]
+		if item_v is Dictionary and not (item_v as Dictionary).is_empty():
+			var item: Dictionary = item_v
+			var iid := str(item.get("item_instance_id", ""))
+			if peer_id == 1 and iid.is_empty():
+				iid = str(PlayerData.authoritative_item_instance_ids.get(slot_index, ""))
+			if not iid.is_empty():
+				by_instance[iid] = item
+	for id_v in item_instance_ids:
+		var iid := str(id_v)
+		if by_instance.has(iid):
+			var item: Dictionary = by_instance[iid]
+			labels.append({"id": iid, "name": ItemDB.display_name(item), "count": int(item.get("count", 1))})
+		else:
+			labels.append({"id": iid, "name": "Item %s" % iid.substr(0, 6), "count": 1})
+	return labels
 
 func request_submit_trade_offer(trade_id: String, item_instance_ids: Array, gold_offer: int, confirmed: bool) -> void:
 	if not is_online() or not WorldDeploymentGuard.is_production_session(): return
@@ -2301,7 +2419,12 @@ func _submit_player_trade_offer(peer_id: int, trade_id: String, item_instance_id
 			offer_details[other_key] = other_offer
 	offers[participant_key] = fingerprint
 	confirmed_map[participant_key] = confirmed
-	offer_details[participant_key] = {"item_count": item_instance_ids.size(), "gold": gold_offer, "confirmed": confirmed}
+	offer_details[participant_key] = {
+		"item_count": item_instance_ids.size(),
+		"items": _describe_peer_offered_items(peer_id, item_instance_ids),
+		"gold": gold_offer,
+		"confirmed": confirmed,
+	}
 	var result: Dictionary = await CentralBackend.server_submit_trade_offer(trade_id, character_id, item_instance_ids, gold_offer, confirmed)
 	if not bool(result.get("ok", false)):
 		if peer_id > 1: rpc_id(peer_id, "receive_trade_status", trade_id, "Trade offer rejected by the central inventory ledger.", false)
@@ -2310,30 +2433,42 @@ func _submit_player_trade_offer(peer_id: int, trade_id: String, item_instance_id
 	session["confirmed"] = confirmed_map
 	session["offer_details"] = offer_details
 	active_trade_sessions[trade_id] = session
-	var offer_summary := {"initiator": offer_details.get("initiator", {}), "target": offer_details.get("target", {})}
+	var offer_summary := _build_trade_summary(trade_id, session)
 	for participant in [int(session.initiator_peer), int(session.target_peer)]:
 		if participant > 1:
 			rpc_id(participant, "receive_trade_offer_summary", trade_id, offer_summary)
+		elif participant == 1 and not dedicated_mode:
+			receive_trade_offer_summary(trade_id, offer_summary)
 	if confirmed_map.get("initiator", false) and confirmed_map.get("target", false):
 		var commit_key := _stable_world_uuid("trade-commit:%s" % trade_id)
 		var commit: Dictionary = await CentralBackend.server_commit_trade({"trade_id": trade_id, "idempotency_key": commit_key})
 		if not bool(commit.get("ok", false)):
 			for participant in [int(session.initiator_peer), int(session.target_peer)]:
 				if participant > 1: rpc_id(participant, "receive_trade_status", trade_id, "Trade commit failed. No items or currency were transferred.", false)
+				elif participant == 1 and not dedicated_mode: receive_trade_status(trade_id, "Trade commit failed. No items or currency were transferred.", false)
 			return
 		await sync_authoritative_inventory_to_peer(int(session.initiator_peer), str(session.initiator_character))
 		await sync_authoritative_inventory_to_peer(int(session.target_peer), str(session.target_character))
 		await sync_authoritative_quests_to_peer(int(session.initiator_peer), str(session.initiator_character))
 		await sync_authoritative_quests_to_peer(int(session.target_peer), str(session.target_character))
 		for participant in [int(session.initiator_peer), int(session.target_peer)]:
-			if participant > 1: rpc_id(participant, "receive_trade_status", trade_id, "Trade completed. Both inventories are synchronised.", true)
+			if participant > 1:
+				rpc_id(participant, "receive_trade_status", trade_id, "Trade completed. Both inventories are synchronised.", true)
+				rpc_id(participant, "receive_trade_closed", trade_id, "Trade completed. Both inventories are synchronised.", true)
+			elif participant == 1 and not dedicated_mode:
+				receive_trade_status(trade_id, "Trade completed. Both inventories are synchronised.", true)
+				receive_trade_closed(trade_id, "Trade completed. Both inventories are synchronised.", true)
 		active_trade_sessions.erase(trade_id)
 
 @rpc("authority", "reliable")
 func receive_trade_offer_summary(trade_id: String, summary: Dictionary) -> void:
 	var offer_a: Dictionary = summary.get("initiator", {})
 	var offer_b: Dictionary = summary.get("target", {})
-	trade_status_changed.emit(trade_id, "Initiator: %d items / %d gold (%s). Other player: %d items / %d gold (%s)." % [int(offer_a.get("item_count", 0)), int(offer_a.get("gold", 0)), "confirmed" if bool(offer_a.get("confirmed", false)) else "pending", int(offer_b.get("item_count", 0)), int(offer_b.get("gold", 0)), "confirmed" if bool(offer_b.get("confirmed", false)) else "pending"], true)
+	trade_session_updated.emit(trade_id, summary)
+	trade_status_changed.emit(trade_id, "%s: %d items / %d gold (%s). %s: %d items / %d gold (%s)." % [
+		str(summary.get("initiator_name", "Initiator")), int(offer_a.get("item_count", 0)), int(offer_a.get("gold", 0)), "confirmed" if bool(offer_a.get("confirmed", false)) else "pending",
+		str(summary.get("target_name", "Partner")), int(offer_b.get("item_count", 0)), int(offer_b.get("gold", 0)), "confirmed" if bool(offer_b.get("confirmed", false)) else "pending"
+	], true)
 
 func restock_shared_merchants() -> void:
 	if not multiplayer.is_server() or not WorldDeploymentGuard.production_mode or not CentralBackend.is_configured(): return
@@ -2743,3 +2878,555 @@ func get_online_player_count() -> int:
 
 func _refresh_peer_count() -> void:
 	peer_count_changed.emit(get_online_player_count())
+
+# ---------------------------------------------------------------------------
+# Multiplayer Chat (Local proximity, Global, Party, Guild, Whisper)
+# ---------------------------------------------------------------------------
+func send_chat_message(channel: String, message: String, target_name: String = "") -> void:
+	if not is_online():
+		return
+	var clean := message.strip_edges().substr(0, 200)
+	if clean.is_empty():
+		return
+	if multiplayer.is_server():
+		_route_chat_message(1, channel, clean, target_name)
+	else:
+		rpc_id(1, "server_send_chat_message", channel, clean, target_name)
+
+@rpc("any_peer", "reliable")
+func server_send_chat_message(channel: String, message: String, target_name: String = "") -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not peer_characters.has(sender):
+		return
+	_route_chat_message(sender, channel, message, target_name)
+
+func _route_chat_message(sender: int, channel: String, message: String, target_name: String) -> void:
+	if sender == 1 and dedicated_mode:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_chat_request_at.get(sender, 0.0)) < 0.35:
+		return
+	_chat_request_at[sender] = now
+	var clean := message.strip_edges().substr(0, 200)
+	if clean.is_empty():
+		return
+	var chan := channel.to_lower().strip_edges()
+	if chan not in ["local", "global", "party", "guild", "whisper"]:
+		chan = "local"
+	var sender_name := _peer_display_name(sender)
+	var deliver_peers: Array[int] = []
+	match chan:
+		"global":
+			if not dedicated_mode:
+				deliver_peers.append(1)
+			for pid in peer_characters.keys():
+				deliver_peers.append(int(pid))
+		"local":
+			var origin: Vector3 = accepted_positions.get(sender, Vector3.ZERO)
+			if not dedicated_mode and origin.distance_to(accepted_positions.get(1, Vector3.ZERO)) <= 38.0:
+				deliver_peers.append(1)
+			for pid in peer_characters.keys():
+				var p := int(pid)
+				if origin.distance_to(accepted_positions.get(p, Vector3(1.0e9, 0.0, 1.0e9))) <= 38.0:
+					deliver_peers.append(p)
+		"party":
+			var pid_party := str(peer_party.get(sender, ""))
+			if pid_party.is_empty() or not party_records.has(pid_party):
+				if sender > 1:
+					rpc_id(sender, "receive_chat_message", "system", "System", "You are not in a party.", 0)
+				else:
+					chat_message_received.emit("system", "System", "You are not in a party.", 0)
+				return
+			for member in party_records[pid_party].get("members", []):
+				deliver_peers.append(int(member))
+		"guild":
+			var gid := str(peer_guilds.get(sender, ""))
+			if gid.is_empty() or not server_guilds.has(gid):
+				if sender > 1:
+					rpc_id(sender, "receive_chat_message", "system", "System", "You are not in a guild.", 0)
+				else:
+					chat_message_received.emit("system", "System", "You are not in a guild.", 0)
+				return
+			for pid in peer_guilds.keys():
+				if str(peer_guilds[pid]) == gid:
+					deliver_peers.append(int(pid))
+		"whisper":
+			var clean_target := target_name.strip_edges().to_lower()
+			var target_peer := 0
+			if not dedicated_mode and local_character_name.to_lower() == clean_target:
+				target_peer = 1
+			for pid in peer_characters.keys():
+				if str(peer_characters[pid].get("display_name", "")).to_lower() == clean_target:
+					target_peer = int(pid)
+					break
+			if target_peer == 0:
+				if sender > 1:
+					rpc_id(sender, "receive_chat_message", "system", "System", "Player '%s' is not online." % target_name.strip_edges(), 0)
+				else:
+					chat_message_received.emit("system", "System", "Player '%s' is not online." % target_name.strip_edges(), 0)
+				return
+			deliver_peers.append(target_peer)
+			if target_peer != sender:
+				deliver_peers.append(sender)
+	for recipient in deliver_peers:
+		if recipient == 1:
+			if not dedicated_mode:
+				chat_message_received.emit(chan, sender_name, clean, sender)
+		elif recipient > 1:
+			rpc_id(recipient, "receive_chat_message", chan, sender_name, clean, sender)
+
+@rpc("authority", "reliable")
+func receive_chat_message(channel: String, sender_name: String, message: String, sender_peer: int) -> void:
+	chat_message_received.emit(channel, sender_name, message, sender_peer)
+
+# ---------------------------------------------------------------------------
+# Persistent Authoritative Guild Registry
+# ---------------------------------------------------------------------------
+func _load_server_guilds() -> void:
+	if not FileAccess.file_exists(GUILD_SAVE_PATH):
+		return
+	var file := FileAccess.open(GUILD_SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		var loaded: Variant = (parsed as Dictionary).get("guilds", {})
+		if loaded is Dictionary:
+			server_guilds = (loaded as Dictionary).duplicate(true)
+
+func _save_server_guilds() -> void:
+	var file := FileAccess.open(GUILD_SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify({"guilds": server_guilds}, "\t"))
+		file.close()
+
+func _peer_character_key(peer_id: int) -> String:
+	if peer_id == 1:
+		return local_character_id
+	return str(peer_characters.get(peer_id, {}).get("character_id", ""))
+
+func _peer_display_name(peer_id: int) -> String:
+	if peer_id == 1:
+		return local_character_name if not local_character_name.is_empty() else "Host"
+	return str(peer_characters.get(peer_id, {}).get("display_name", "Cultivator %d" % peer_id))
+
+func _find_guild_for_character(character_key: String) -> String:
+	if character_key.is_empty():
+		return ""
+	for gid in server_guilds.keys():
+		var g: Dictionary = server_guilds[gid]
+		if g.get("members", {}).has(character_key):
+			return str(gid)
+	return ""
+
+func _sync_guild_to_peer(peer_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if peer_id == 1 and dedicated_mode:
+		return
+	var ckey := _peer_character_key(peer_id)
+	var gid := _find_guild_for_character(ckey)
+	if not gid.is_empty():
+		peer_guilds[peer_id] = gid
+	else:
+		peer_guilds.erase(peer_id)
+	if peer_id == 1:
+		guild_registry_updated.emit(server_guilds.duplicate(true), gid)
+	elif peer_id > 1:
+		rpc_id(peer_id, "receive_guild_registry", server_guilds, gid)
+
+func _broadcast_all_guilds() -> void:
+	if not multiplayer.is_server():
+		return
+	if not dedicated_mode:
+		_sync_guild_to_peer(1)
+	for pid in peer_characters.keys():
+		_sync_guild_to_peer(int(pid))
+
+func request_create_guild(guild_name: String, description: String = "", emblem: String = "⚔") -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_create_guild(1, guild_name, description, emblem)
+	else: rpc_id(1, "server_create_guild", guild_name, description, emblem)
+
+@rpc("any_peer", "reliable")
+func server_create_guild(guild_name: String, description: String = "", emblem: String = "⚔") -> void:
+	if multiplayer.is_server():
+		_server_create_guild(multiplayer.get_remote_sender_id(), guild_name, description, emblem)
+
+func _server_create_guild(peer_id: int, guild_name: String, description: String, emblem: String) -> void:
+	var ckey := _peer_character_key(peer_id)
+	var clean := guild_name.strip_edges()
+	if ckey.is_empty() or clean.length() < 3 or clean.length() > 24 or not _find_guild_for_character(ckey).is_empty():
+		return
+	for existing in server_guilds.values():
+		if str((existing as Dictionary).get("name", "")).to_lower() == clean.to_lower():
+			if peer_id > 1: rpc_id(peer_id, "receive_network_notice", "A guild with that name already exists.", "warning")
+			return
+	var gid := "G-%d-%04d" % [int(Time.get_unix_time_from_system()), randi_range(1000, 9999)]
+	var leader_name := _peer_display_name(peer_id)
+	server_guilds[gid] = {
+		"id": gid,
+		"name": clean,
+		"description": description.strip_edges().substr(0, 160),
+		"emblem": emblem.substr(0, 4) if not emblem.is_empty() else "⚔",
+		"leader": leader_name,
+		"leader_key": ckey,
+		"members": {ckey: {"name": leader_name, "role": "leader", "joined": int(Time.get_unix_time_from_system())}},
+		"requests": {},
+		"created": int(Time.get_unix_time_from_system()),
+		"level": 1,
+		"renown": 0,
+		"dungeon_records": [],
+	}
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+func request_join_guild(guild_id: String) -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_join_guild(1, guild_id)
+	else: rpc_id(1, "server_join_guild", guild_id)
+
+@rpc("any_peer", "reliable")
+func server_join_guild(guild_id: String) -> void:
+	if multiplayer.is_server():
+		_server_join_guild(multiplayer.get_remote_sender_id(), guild_id)
+
+func _server_join_guild(peer_id: int, guild_id: String) -> void:
+	var ckey := _peer_character_key(peer_id)
+	if ckey.is_empty() or not server_guilds.has(guild_id) or not _find_guild_for_character(ckey).is_empty():
+		return
+	var g: Dictionary = server_guilds[guild_id]
+	var reqs: Dictionary = g.get("requests", {}) if g.get("requests", {}) is Dictionary else {}
+	reqs[ckey] = _peer_display_name(peer_id)
+	g["requests"] = reqs
+	server_guilds[guild_id] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+func request_accept_guild_member(guild_id: String, applicant_key: String) -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_accept_guild_member(1, guild_id, applicant_key)
+	else: rpc_id(1, "server_accept_guild_member", guild_id, applicant_key)
+
+@rpc("any_peer", "reliable")
+func server_accept_guild_member(guild_id: String, applicant_key: String) -> void:
+	if multiplayer.is_server():
+		_server_accept_guild_member(multiplayer.get_remote_sender_id(), guild_id, applicant_key)
+
+func _server_accept_guild_member(peer_id: int, guild_id: String, applicant_key: String) -> void:
+	var actor_key := _peer_character_key(peer_id)
+	if not server_guilds.has(guild_id): return
+	var g: Dictionary = server_guilds[guild_id]
+	var actor_role := str(g.get("members", {}).get(actor_key, {}).get("role", ""))
+	if actor_role not in ["leader", "officer"]: return
+	var reqs: Dictionary = g.get("requests", {}) if g.get("requests", {}) is Dictionary else {}
+	if not reqs.has(applicant_key) or g.get("members", {}).size() >= 50: return
+	if not _find_guild_for_character(applicant_key).is_empty():
+		reqs.erase(applicant_key)
+		_save_server_guilds()
+		_broadcast_all_guilds()
+		return
+	var app_name := str(reqs[applicant_key])
+	reqs.erase(applicant_key)
+	g["requests"] = reqs
+	var members: Dictionary = g.get("members", {})
+	members[applicant_key] = {"name": app_name, "role": "member", "joined": int(Time.get_unix_time_from_system())}
+	g["members"] = members
+	server_guilds[guild_id] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+func request_invite_guild_peer(target_peer: int) -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_invite_guild_peer(1, target_peer)
+	else: rpc_id(1, "server_invite_guild_peer", target_peer)
+
+@rpc("any_peer", "reliable")
+func server_invite_guild_peer(target_peer: int) -> void:
+	if multiplayer.is_server():
+		_server_invite_guild_peer(multiplayer.get_remote_sender_id(), target_peer)
+
+func _server_invite_guild_peer(actor_peer: int, target_peer: int) -> void:
+	var actor_key := _peer_character_key(actor_peer)
+	var target_key := _peer_character_key(target_peer)
+	var gid := _find_guild_for_character(actor_key)
+	if gid.is_empty() or target_key.is_empty() or not _find_guild_for_character(target_key).is_empty():
+		return
+	var g: Dictionary = server_guilds[gid]
+	var actor_role := str(g.get("members", {}).get(actor_key, {}).get("role", ""))
+	if actor_role not in ["leader", "officer"] or g.get("members", {}).size() >= 50:
+		return
+	var members: Dictionary = g.get("members", {})
+	members[target_key] = {"name": _peer_display_name(target_peer), "role": "member", "joined": int(Time.get_unix_time_from_system())}
+	g["members"] = members
+	server_guilds[gid] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+	if target_peer > 1:
+		rpc_id(target_peer, "receive_network_notice", "You joined guild %s." % str(g.get("name", "Guild")), "success")
+
+func request_set_guild_role(member_key: String, new_role: String) -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_set_guild_role(1, member_key, new_role)
+	else: rpc_id(1, "server_set_guild_role", member_key, new_role)
+
+@rpc("any_peer", "reliable")
+func server_set_guild_role(member_key: String, new_role: String) -> void:
+	if multiplayer.is_server():
+		_server_set_guild_role(multiplayer.get_remote_sender_id(), member_key, new_role)
+
+func _server_set_guild_role(actor_peer: int, member_key: String, new_role: String) -> void:
+	var actor_key := _peer_character_key(actor_peer)
+	var gid := _find_guild_for_character(actor_key)
+	if gid.is_empty() or new_role not in ["officer", "member"] or member_key == actor_key:
+		return
+	var g: Dictionary = server_guilds[gid]
+	if str(g.get("members", {}).get(actor_key, {}).get("role", "")) != "leader":
+		return
+	var members: Dictionary = g.get("members", {})
+	if not members.has(member_key):
+		return
+	members[member_key]["role"] = new_role
+	g["members"] = members
+	server_guilds[gid] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+func request_remove_guild_member(member_key: String) -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_remove_guild_member(1, member_key)
+	else: rpc_id(1, "server_remove_guild_member", member_key)
+
+@rpc("any_peer", "reliable")
+func server_remove_guild_member(member_key: String) -> void:
+	if multiplayer.is_server():
+		_server_remove_guild_member(multiplayer.get_remote_sender_id(), member_key)
+
+func _server_remove_guild_member(actor_peer: int, member_key: String) -> void:
+	var actor_key := _peer_character_key(actor_peer)
+	var gid := _find_guild_for_character(actor_key)
+	if gid.is_empty() or member_key == actor_key:
+		return
+	var g: Dictionary = server_guilds[gid]
+	if str(g.get("members", {}).get(actor_key, {}).get("role", "")) != "leader":
+		return
+	var members: Dictionary = g.get("members", {})
+	if not members.has(member_key):
+		return
+	members.erase(member_key)
+	g["members"] = members
+	server_guilds[gid] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+func request_leave_guild() -> void:
+	if not is_online(): return
+	if multiplayer.is_server(): _server_leave_guild(1)
+	else: rpc_id(1, "server_leave_guild")
+
+@rpc("any_peer", "reliable")
+func server_leave_guild() -> void:
+	if multiplayer.is_server():
+		_server_leave_guild(multiplayer.get_remote_sender_id())
+
+func _server_leave_guild(peer_id: int) -> void:
+	var ckey := _peer_character_key(peer_id)
+	var gid := _find_guild_for_character(ckey)
+	if gid.is_empty():
+		return
+	var g: Dictionary = server_guilds[gid]
+	var members: Dictionary = g.get("members", {})
+	members.erase(ckey)
+	if members.is_empty():
+		server_guilds.erase(gid)
+	else:
+		if str(g.get("leader_key", "")) == ckey:
+			var next_key := str(members.keys()[0])
+			members[next_key]["role"] = "leader"
+			g["leader_key"] = next_key
+			g["leader"] = str(members[next_key].get("name", "Leader"))
+		g["members"] = members
+		server_guilds[gid] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+func server_add_guild_renown_for_peer(peer_id: int, amount: int, reason: String = "") -> void:
+	if not multiplayer.is_server() or amount <= 0:
+		return
+	var gid := str(peer_guilds.get(peer_id, _find_guild_for_character(_peer_character_key(peer_id))))
+	if gid.is_empty() or not server_guilds.has(gid):
+		return
+	var g: Dictionary = server_guilds[gid]
+	var new_renown := int(g.get("renown", 0)) + amount
+	g["renown"] = new_renown
+	g["level"] = 1 + int(new_renown / 1000)
+	if not reason.is_empty():
+		var records: Array = g.get("dungeon_records", []) if g.get("dungeon_records", []) is Array else []
+		records.append({"reason": reason, "renown": amount, "time": int(Time.get_unix_time_from_system())})
+		while records.size() > 24:
+			records.pop_front()
+		g["dungeon_records"] = records
+	server_guilds[gid] = g
+	_save_server_guilds()
+	_broadcast_all_guilds()
+
+@rpc("authority", "reliable")
+func receive_guild_registry(guilds_snapshot: Dictionary, active_guild_id: String) -> void:
+	guild_registry_updated.emit(guilds_snapshot.duplicate(true), active_guild_id)
+
+# ---------------------------------------------------------------------------
+# Multiplayer Combat, Threat, Party XP & Co-op Sync Helpers
+# ---------------------------------------------------------------------------
+func is_peer_alive(peer_id: int) -> bool:
+	if peer_id == 1:
+		if dedicated_mode:
+			return false
+		var host_player := world_root.get_node_or_null("Player") as Node if world_root else null
+		if host_player == null:
+			return false
+		var h: Variant = host_player.get("health")
+		return h == null or not bool(h.get("is_dead"))
+	if not peer_health.has(peer_id):
+		return false
+	return float(peer_health[peer_id].get("current", 0.0)) > 0.0
+
+func get_peer_node(peer_id: int) -> Node3D:
+	if peer_id == 1:
+		return world_root.get_node_or_null("Player") as Node3D if world_root and not dedicated_mode else null
+	return remote_avatars.get(peer_id, null) as Node3D
+
+func get_node_peer_id(node: Node) -> int:
+	if node == null or not is_instance_valid(node):
+		return 0
+	if node == GameManager.player:
+		return 1
+	var p = node.get("peer_id")
+	if p != null and int(p) > 0:
+		return int(p)
+	return 0
+
+func server_award_kill_rewards(world_pos: Vector3, killer_peer: int, base_xp: float, quest_tag: String, is_boss: bool, dungeon_floor: int, boss_name: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var recipients: Array[int] = []
+	if killer_peer > 0:
+		recipients.append(killer_peer)
+	var party_id := str(peer_party.get(killer_peer, ""))
+	if not party_id.is_empty() and party_records.has(party_id):
+		var dungeon := get_tree().get_first_node_in_group("dungeon")
+		for m in party_records[party_id].get("members", []):
+			var member_peer := int(m)
+			if recipients.has(member_peer) or not is_peer_alive(member_peer):
+				continue
+			var same_floor := dungeon != null and dungeon_floor >= 0 and int(dungeon._peer_floors.get(member_peer, -1)) == dungeon_floor
+			var near = accepted_positions.get(member_peer, Vector3(1.0e9, 0.0, 1.0e9)).distance_to(world_pos) <= 55.0
+			if same_floor or near:
+				recipients.append(member_peer)
+	var share_mult := 1.0 if recipients.size() <= 1 else clampf(1.15 / sqrt(float(recipients.size())), 0.55, 1.0)
+	var xp_each := base_xp * share_mult
+	var awarded_guilds: Dictionary = {}
+	for peer_id in recipients:
+		if xp_each > 0.0:
+			if peer_id == 1 and not dedicated_mode:
+				receive_shared_xp(xp_each, boss_name if is_boss else "kill")
+			elif peer_id > 1:
+				rpc_id(peer_id, "receive_shared_xp", xp_each, boss_name if is_boss else "kill")
+		if peer_id != killer_peer and (not quest_tag.is_empty() or is_boss):
+			if peer_id == 1 and not dedicated_mode:
+				receive_shared_kill_credit(quest_tag, is_boss)
+			elif peer_id > 1:
+				rpc_id(peer_id, "receive_shared_kill_credit", quest_tag, is_boss)
+		if is_boss:
+			var gid := str(peer_guilds.get(peer_id, ""))
+			if not gid.is_empty() and not awarded_guilds.has(gid):
+				awarded_guilds[gid] = true
+				server_add_guild_renown_for_peer(peer_id, 25, "Defeated %s" % boss_name)
+
+@rpc("authority", "reliable")
+func receive_shared_xp(amount: float, reason: String) -> void:
+	if amount > 0.0:
+		PlayerData.add_xp(amount, reason)
+
+@rpc("authority", "reliable")
+func receive_shared_kill_credit(quest_tag: String, is_boss: bool) -> void:
+	if not quest_tag.is_empty():
+		PlayerData.notify("kill", quest_tag, 1)
+	if is_boss:
+		PlayerData.notify("kill", "boss", 1)
+
+func server_broadcast_combat_vfx(world_pos: Vector3, color: Color, amount: float, crit: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	for pid in peer_characters.keys():
+		var p := int(pid)
+		if accepted_positions.get(p, Vector3(1.0e9, 0.0, 1.0e9)).distance_to(world_pos) <= 55.0:
+			rpc_id(p, "receive_combat_vfx", world_pos, color, amount, crit)
+
+@rpc("authority", "unreliable")
+func receive_combat_vfx(world_pos: Vector3, color: Color, amount: float, crit: bool) -> void:
+	if multiplayer.is_server():
+		return
+	if world_root:
+		VFX.burst(world_root, world_pos + Vector3(0, 0.7, 0), color, 10, 4.2, 0.05)
+	var dn_scene := load("res://ui/damage_number.tscn") as PackedScene
+	if dn_scene and get_tree().current_scene:
+		var dn := dn_scene.instantiate()
+		get_tree().current_scene.add_child(dn)
+		dn.global_position = world_pos + Vector3(0, 1.7, 0)
+		dn.call("setup", amount, crit)
+
+func server_broadcast_raid_telegraph(entity_id: String, pattern: String, world_pos: Vector3, target_pos: Vector3, phase: int) -> void:
+	if not multiplayer.is_server() or entity_id.is_empty():
+		return
+	for pid in peer_characters.keys():
+		var p := int(pid)
+		if accepted_positions.get(p, Vector3(1.0e9, 0.0, 1.0e9)).distance_to(world_pos) <= 65.0:
+			rpc_id(p, "receive_raid_telegraph", entity_id, pattern, world_pos, target_pos, phase)
+
+@rpc("authority", "reliable")
+func receive_raid_telegraph(entity_id: String, pattern: String, world_pos: Vector3, target_pos: Vector3, phase: int) -> void:
+	if multiplayer.is_server():
+		return
+	for candidate in get_tree().get_nodes_in_group("enemy"):
+		if str(candidate.get_meta("mmo_world_entity_id", "")) == entity_id and candidate.has_method("show_network_raid_telegraph"):
+			candidate.call("show_network_raid_telegraph", pattern, world_pos, target_pos, phase)
+			return
+
+func broadcast_peer_action(action: String, style: String = "slash", side: float = 1.0) -> void:
+	if not is_online():
+		return
+	if multiplayer.is_server():
+		_relay_peer_action(1, action, style, side)
+	else:
+		rpc_id(1, "server_relay_peer_action", action, style, side)
+
+@rpc("any_peer", "unreliable")
+func server_relay_peer_action(action: String, style: String = "slash", side: float = 1.0) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 1 and not peer_characters.has(sender):
+		return
+	_relay_peer_action(sender, action, style, side)
+
+func _relay_peer_action(sender: int, action: String, style: String, side: float) -> void:
+	if action not in ["attack", "cast", "roll", "parry", "kick"]:
+		return
+	var origin: Vector3 = accepted_positions.get(sender, Vector3.ZERO)
+	if not dedicated_mode and sender != 1 and origin.distance_to(accepted_positions.get(1, Vector3.ZERO)) <= 55.0:
+		receive_peer_action(sender, action, style, side)
+	for pid in peer_characters.keys():
+		var p := int(pid)
+		if p == sender:
+			continue
+		if origin.distance_to(accepted_positions.get(p, Vector3(1.0e9, 0.0, 1.0e9))) <= 55.0:
+			rpc_id(p, "receive_peer_action", sender, action, style, side)
+
+@rpc("authority", "unreliable")
+func receive_peer_action(peer_id: int, action: String, style: String, side: float) -> void:
+	var avatar = remote_avatars.get(peer_id, null)
+	if avatar and is_instance_valid(avatar) and avatar.has_method("play_network_action"):
+		avatar.call("play_network_action", action, style, side)

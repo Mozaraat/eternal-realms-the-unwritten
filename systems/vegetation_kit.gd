@@ -7,6 +7,7 @@ extends RefCounted
 static var _meshes: Dictionary = {}
 static var _mats: Dictionary = {}
 static var _water_level: float = 0.0
+static var _golden_light: float = 0.0
 static var baobab_branch_ends: Array[Vector3] = []
 
 static func get_mesh(kind: String) -> ArrayMesh:
@@ -57,6 +58,7 @@ static func _foliage_material(sway: float, sway_h: float, speed: float = 1.3,
 	m.set_shader_parameter("ao_strength", ao)
 	m.set_shader_parameter("leaf_scale", leaf_scale)
 	m.set_shader_parameter("water_level", _water_level)
+	m.set_shader_parameter("golden_light", _golden_light)
 	_mats[key] = m
 	return m
 
@@ -77,6 +79,24 @@ static func apply_environment(wind: Vector3, gust: float, autumn: float, winter:
 		shader_material.set_shader_parameter("wind_gust", clampf(gust, 0.15, 2.5))
 		shader_material.set_shader_parameter("season_autumn", clampf(autumn, 0.0, 1.0))
 		shader_material.set_shader_parameter("season_winter", clampf(winter, 0.0, 1.0))
+
+## Warm leaf backlight for dawn/dusk. Guarded by a small threshold so the
+## per-material loop only runs when the value actually moves.
+static func apply_golden_light(value: float) -> void:
+	var clamped := clampf(value, 0.0, 1.0)
+	if absf(clamped - _golden_light) < 0.01:
+		return
+	_golden_light = clamped
+	for material in _mats.values():
+		if material is not ShaderMaterial:
+			continue
+		var shader_material: ShaderMaterial = material
+		if shader_material.shader == null:
+			continue
+		var shader_path: String = shader_material.shader.resource_path
+		if shader_path != "res://shaders/foliage.gdshader" and shader_path != "res://shaders/leaf_card.gdshader":
+			continue
+		shader_material.set_shader_parameter("golden_light", clamped)
 
 static func apply_water_level(level: float) -> void:
 	if not is_finite(level):
@@ -314,8 +334,8 @@ static func _build_broadleaf() -> ArrayMesh:
 
 	var leaf := SurfaceTool.new()
 	leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lo := Color(0.055, 0.18, 0.040)
-	var hi := Color(0.31, 0.55, 0.14)
+	var lo := Color(0.045, 0.115, 0.045)
+	var hi := Color(0.195, 0.315, 0.120)
 	var mid := lo.lerp(hi, 0.55)
 	# broad crown: overlapping soft masses, denser at the top and lighter at the rim
 	var clusters: Array = [
@@ -345,7 +365,7 @@ static func _build_broadleaf() -> ArrayMesh:
 	var cards := SurfaceTool.new()
 	cards.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_add_leaf_cards(cards, clusters, rng, 18, 1.18)
-	cards.set_material(_leaf_card_material(false, Color(0.16, 0.30, 0.10), Color(0.42, 0.62, 0.20), 0.075, 5.8, 1.15))
+	cards.set_material(_leaf_card_material(false, Color(0.11, 0.20, 0.09), Color(0.27, 0.39, 0.16), 0.075, 5.8, 1.15))
 	cards.commit(mesh)
 	return mesh
 
@@ -857,8 +877,8 @@ static func _build_grass() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := Color(0.135, 0.290, 0.080, 0.45)
-	var tip := Color(0.370, 0.535, 0.185, 0.45)
+	var base := Color(0.085, 0.175, 0.065, 0.45)
+	var tip := Color(0.245, 0.345, 0.145, 0.45)
 	var up := Vector3.UP
 	for i in range(24):
 		var ang: float = rng.randf() * TAU
@@ -868,8 +888,8 @@ static func _build_grass() -> ArrayMesh:
 		var origin := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
 		var yaw: float = rng.randf() * PI
 		var side := Vector3(cos(yaw), 0, sin(yaw)) * rng.randf_range(0.016, 0.030)
-		var h: float = rng.randf_range(0.16, 0.36)
-		var lean := Vector3(cos(yaw + 1.57), 0, sin(yaw + 1.57)) * rng.randf_range(0.03, 0.18)
+		var h: float = rng.randf_range(0.22, 0.46)
+		var lean := Vector3(cos(yaw + 1.57), 0, sin(yaw + 1.57)) * rng.randf_range(0.04, 0.22)
 		var mid_lean := lean * 0.35
 		var b0: Vector3 = origin - side
 		var b1: Vector3 = origin + side

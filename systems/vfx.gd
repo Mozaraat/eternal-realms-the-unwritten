@@ -115,17 +115,17 @@ static func fountain_spray(parent: Node3D, pos: Vector3) -> CPUParticles3D:
 static func fireflies(parent: Node3D) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Fireflies"
-	p.amount = 80
+	p.amount = 96
 	p.lifetime = 7.0
 	p.local_coords = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(28, 3, 28)
+	p.emission_box_extents = Vector3(32, 3.5, 32)
 	p.direction = Vector3.UP
 	p.spread = 180.0
 	p.initial_velocity_min = 0.15
 	p.initial_velocity_max = 0.5
 	p.gravity = Vector3.ZERO
-	p.mesh = _particle_mesh(0.035, true, 5)
+	p.mesh = _particle_mesh(0.040, true, 5)
 	var g := Gradient.new()
 	g.colors = PackedColorArray([Color(0.7, 1.0, 0.3, 0.0), Color(0.8, 1.0, 0.35, 1.0), Color(0.7, 1.0, 0.3, 0.0)])
 	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
@@ -230,18 +230,18 @@ static func dust_puff(parent: Node3D, pos: Vector3, strength: float = 1.0) -> vo
 static func ambient_drift(parent: Node3D) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "AmbientPollen"
-	p.amount = 38
+	p.amount = 56
 	p.lifetime = 10.0
 	p.local_coords = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(20.0, 5.0, 20.0)
+	p.emission_box_extents = Vector3(24.0, 6.0, 24.0)
 	p.direction = Vector3(0.2, 0.18, 0.0)
 	p.spread = 34.0
 	p.initial_velocity_min = 0.035
 	p.initial_velocity_max = 0.12
 	p.gravity = Vector3(0.015, 0.012, 0.0)
-	p.mesh = _particle_mesh(0.025, true, 5)
-	p.color_ramp = _fade_ramp(Color(0.88, 0.78, 0.52, 0.0), Color(0.92, 0.84, 0.64, 0.42))
+	p.mesh = _particle_mesh(0.028, true, 5)
+	p.color_ramp = _fade_ramp(Color(0.92, 0.80, 0.52, 0.0), Color(0.98, 0.88, 0.62, 0.5))
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = true
 	parent.add_child(p)

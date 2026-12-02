@@ -23,6 +23,9 @@ uniform float season_autumn = 0.0;
 uniform float season_winter = 0.0;
 uniform float water_level = 0.0;
 uniform float shoreline_moisture : hint_range(0.0, 1.0) = 1.0;
+// Driven by DayNightCycle: warms backlight and adds a rim glow at dawn/dusk.
+uniform float golden_light : hint_range(0.0, 1.0) = 0.0;
+uniform float rim_strength = 0.34;
 
 varying vec3 v_tint;
 varying float v_height01;
@@ -39,6 +42,8 @@ void vertex() {
 	float t = TIME * wind_speed;
 	float phase = dot(inst_pos.xz, vec2(0.21, 0.17));
 	float gust = sin(t + phase) * 0.62 + sin(t * 2.3 + phase * 1.7) * 0.24;
+	float frontier = sin(dot(inst_pos.xz, wind_direction) * 0.055 - t * 0.45);
+	gust += frontier * 0.18;
 	float flutter = sin(t * 4.1 + VERTEX.y * 2.3 + phase * 3.1) * 0.14;
 	float h = clamp(VERTEX.y / max(sway_height, 0.001), 0.0, 1.0);
 	float k = sway_amount * h * h * wind_gust;
@@ -80,6 +85,8 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(roughness_value, min(roughness_value, 0.60), wetness * 0.25);
 	SPECULAR = mix(0.28, 0.36, wetness * 0.22);
-	BACKLIGHT = col * translucency;
-	AO = mix(1.0, mix(0.72, 1.0, smoothstep(0.0, 0.7, h)), 0.30);
+	BACKLIGHT = col * translucency * 1.28 * (1.0 + golden_light * 1.5);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION += col * vec3(1.10, 0.94, 0.72) * rim * rim_strength * golden_light;
+	AO = mix(1.0, mix(0.62, 1.0, smoothstep(0.0, 0.72, h)), 0.38);
 }

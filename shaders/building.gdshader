@@ -156,19 +156,26 @@ void fragment() {
 	col *= mix(1.0, 0.78, base_damp * weathering * 0.55);
 
 	vec3 n_world = normalize(v_world_n);
-	float moss_mask = smoothstep(0.58, 0.92, fbm(vec2(uv.x * 3.1, uv.y * 1.4) + n_world.xz * 2.0));
-	moss_mask *= (1.0 - smoothstep(0.35, 0.85, n_world.y)) * weathering;
-	col = mix(col, vec3(0.14, 0.19, 0.08) * mix(0.7, 1.05, grime), moss_mask * 0.32);
+	float moss_noise = fbm(v_world.xz * 0.9 + vec2(uv.x * 1.8, uv.y * 1.2));
+	float up_moss = smoothstep(0.20, 0.78, n_world.y) * smoothstep(0.42, 0.84, moss_noise);
+	float base_moss = base_damp * smoothstep(0.40, 0.85, moss_noise);
+	float crevice_moss = (1.0 - p0.w) * smoothstep(0.45, 0.88, moss_noise) * 0.6;
+	float moss_mask = clamp(max(up_moss, max(base_moss, crevice_moss)), 0.0, 1.0) * weathering;
+	col = mix(col, vec3(0.09, 0.145, 0.060) * mix(0.72, 1.08, grime), moss_mask * 0.48);
 
-	col *= mix(1.0, 0.74, rain_wetness * (1.0 - step(3.5, float(pattern))));
+	// Subtle pale lichen flecks on weathered stone and roofs
+	float lichen = smoothstep(0.82, 0.96, vnoise(v_world.xz * 2.7 + uv * 3.1)) * weathering;
+	col = mix(col, vec3(0.30, 0.33, 0.27), lichen * 0.26);
+
+	col *= mix(1.0, 0.72, rain_wetness * (1.0 - step(3.5, float(pattern))));
 	float wet_crevice = rain_wetness * (1.0 - p0.w);
-	col *= mix(1.0, 0.86, wet_crevice);
+	col *= mix(1.0, 0.84, wet_crevice);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(rough + (grime - 0.5) * 0.12, 0.34, rain_wetness * 0.72), 0.05, 1.0);
-	SPECULAR = mix(0.32, 0.48, rain_wetness);
+	ROUGHNESS = clamp(mix(rough + (grime - 0.5) * 0.14, 0.32, rain_wetness * 0.74), 0.05, 1.0);
+	SPECULAR = mix(0.32, 0.50, rain_wetness);
 	// Mortar and crevices are darker: cheap, effective cavity AO.
-	AO = mix(0.80, 1.0, smoothstep(0.0, 0.55, p0.w));
+	AO = mix(0.68, 1.0, smoothstep(0.0, 0.55, p0.w));
 
 	// ---- perturb the geometric normal -----------------------------------
 	// Build a world-space tangent frame from screen derivatives so the bump
@@ -177,6 +184,6 @@ void fragment() {
 	vec3 dpdy = dFdy(v_world);
 	vec3 tangent = normalize(cross(dpdy, n_world));
 	vec3 bitangent = normalize(cross(n_world, tangent));
-	vec3 n_pert = normalize(n_world + (tangent * grad.x + bitangent * grad.y) * bump_strength * 0.0045);
+	vec3 n_pert = normalize(n_world + (tangent * grad.x + bitangent * grad.y) * bump_strength * 0.0085);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_pert, 0.0)).xyz);
 }

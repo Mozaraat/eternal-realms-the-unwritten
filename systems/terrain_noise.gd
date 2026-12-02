@@ -863,11 +863,11 @@ func get_biome(x: float, z: float, height: float) -> Biome:
 func get_ground_color(x: float, z: float, h: float) -> Color:
 	var moisture: float = clampf(moisture_noise.get_noise_2d(x, z) * 0.9 + 0.5, 0.0, 1.0)
 	var temp: float = clampf(get_temperature(x, z, h) * 0.9 + 0.5, 0.0, 1.0)
-	var meadow := Color(0.30, 0.42, 0.19)
-	var dry_grass := Color(0.50, 0.47, 0.25)
-	var sand := Color(0.72, 0.60, 0.38)
-	var tundra := Color(0.45, 0.47, 0.39)
-	var jungle_floor := Color(0.09, 0.25, 0.12)
+	var meadow := Color(0.20, 0.28, 0.15)
+	var dry_grass := Color(0.38, 0.35, 0.20)
+	var sand := Color(0.58, 0.50, 0.34)
+	var tundra := Color(0.36, 0.39, 0.34)
+	var jungle_floor := Color(0.08, 0.20, 0.10)
 	var c := meadow.lerp(dry_grass, smoothstep(0.55, 0.18, moisture))
 	# Warm, dry ground turns to steppe and then desert sand.
 	var dry_hot: float = smoothstep(0.55, 0.80, temp) * smoothstep(0.50, 0.25, moisture)
@@ -886,8 +886,8 @@ func get_ground_color(x: float, z: float, h: float) -> Color:
 	# dry steppe and cold lichen patches through the village's front fields.
 	var heartland: float = get_region_weight(x, z, "Elyndor Heartlands")
 	if heartland > 0.0:
-		var meadow_floor := Color(0.31, 0.43, 0.20).lerp(Color(0.35, 0.47, 0.22), moisture * 0.5)
-		meadow_floor = meadow_floor.lerp(Color(0.15, 0.28, 0.11), f * 0.62)
+		var meadow_floor := Color(0.21, 0.29, 0.15).lerp(Color(0.25, 0.33, 0.17), moisture * 0.5)
+		meadow_floor = meadow_floor.lerp(Color(0.11, 0.20, 0.09), f * 0.65)
 		c = c.lerp(meadow_floor, heartland * 0.80)
 	# Authored territories keep a recognisable signature through broad, smooth
 	# overlays. The weights fade at the border, so no hard seams appear.

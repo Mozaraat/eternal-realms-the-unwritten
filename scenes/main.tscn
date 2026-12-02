@@ -45,6 +45,7 @@
 [ext_resource type="Script" path="res://systems/onboarding_guide.gd" id="41_onboard"]
 [ext_resource type="Script" path="res://ui/story_layer.gd" id="42_story"]
 [ext_resource type="Script" path="res://systems/world_detail_director.gd" id="44_detail"]
+[ext_resource type="Script" path="res://ui/trade_window.gd" id="46_trade"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -178,3 +179,6 @@ script = ExtResource("41_onboard")
 
 [node name="StoryLayer" type="CanvasLayer" parent="."]
 script = ExtResource("42_story")
+
+[node name="TradeWindow" type="CanvasLayer" parent="."]
+script = ExtResource("46_trade")

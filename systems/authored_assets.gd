@@ -11,10 +11,18 @@ const MODELS := {
 	"arcane_spire_tower": "res://assets/models/arcane_spire_tower.glb",
 }
 
+const OPTIONAL_MODEL_IDS := [
+	"overgrown_ruin_arch",
+]
+
 static var _scenes: Dictionary = {}
 
 static func model_path(id: String) -> String:
-	return str(MODELS.get(id, ""))
+	if MODELS.has(id):
+		return str(MODELS[id])
+	if OPTIONAL_MODEL_IDS.has(id):
+		return "res://assets/models/" + id + ".glb"
+	return ""
 
 static func is_available(id: String) -> bool:
 	var path := model_path(id)

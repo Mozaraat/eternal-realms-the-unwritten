@@ -8,6 +8,8 @@
 # can see ever vanishes. Recovery is deliberately slower than the fall so tiers
 # cannot flap. MSAA is never toggled at runtime; recompiling every shader on a
 # slow device causes a multi-second stall, so only the 3D buffer is resized.
+# FSR2 reconstructs the reduced buffer, so lowering the scale buys performance
+# without the blurry bilinear look the old path had.
 extends Node
 
 const GROUP := "world_governor"
@@ -22,7 +24,7 @@ const MAX_TIER := 3
 # renders at native resolution even though the design canvas is 1280x720.
 const TIER_RANGE_SCALE: Array[float] = [1.0, 0.85, 0.7, 0.6]
 const TIER_RENDER_DISTANCE: Array[int] = [4, 4, 3, 3]
-const TIER_3D_SCALE: Array[float] = [1.0, 0.85, 0.7, 0.55]
+const TIER_3D_SCALE: Array[float] = [1.0, 0.84, 0.7, 0.56]
 
 # A tier is earned after this many consecutive low-FPS samples, and given back
 # only after a longer run of comfortable samples.
@@ -55,9 +57,12 @@ func _ready() -> void:
 func _apply_startup_budget() -> void:
 	if tier != 0:
 		return
-	var screen := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
-	if screen.x * screen.y >= 2560 * 1440:
-		_set_tier(1, "%dx%d display" % [screen.x, screen.y])
+	var window := DisplayServer.window_get_size()
+	var pixels := window.x * window.y
+	if pixels >= 4_500_000:
+		_set_tier(2, "%dx%d window" % [window.x, window.y])
+	elif pixels >= 3_000_000:
+		_set_tier(1, "%dx%d window" % [window.x, window.y])
 
 func _process(delta: float) -> void:
 	if GameManager.current_state != GameManager.GameState.PLAYING:
@@ -126,6 +131,10 @@ func _apply_tier() -> void:
 	assert(tier >= 0 and tier <= MAX_TIER, "governor tier outside its range")
 	var viewport := get_viewport()
 	if viewport != null:
+		# FSR2 reconstructs the reduced 3D buffer. It is set on every tier because
+		# scene reloads create a fresh viewport; at scale 1.0 it still gives a
+		# stable temporal image rather than raw aliasing.
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 		viewport.scaling_3d_scale = TIER_3D_SCALE[tier]
 	var director := get_tree().get_first_node_in_group("world_detail_director")
 	if director != null and director.has_method("set_range_scale"):

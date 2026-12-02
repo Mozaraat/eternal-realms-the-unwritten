@@ -25,6 +25,8 @@ uniform float season_autumn = 0.0;
 uniform float season_summer = 0.0;
 uniform float water_caustic_strength = 0.38;
 uniform float cloud_shadow_strength = 0.12;
+// Driven by DayNightCycle so low sun glows through meadow tips and bracken.
+uniform float golden_light : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_nrm;
@@ -108,65 +110,85 @@ void fragment() {
 
 	// ---- grass ------------------------------------------------------------
 	vec3 base = v_col.rgb;
-	vec3 grass = base * mix(0.66, 1.24, n_macro);
-	grass *= mix(0.80, 1.16, n_large);
-	grass *= mix(0.88, 1.10, n_mid);
-	// Natural meadows are not one flat green: warm dry patches, darker clover
-	// patches and a little yellow-green sun bleaching break up the sheet.
-	float patch = smoothstep(0.40, 0.78, fbm2(xz * 0.16 + 23.1));
-	grass = mix(grass, grass * vec3(1.13, 1.02, 0.72), patch * 0.34);
-	float dark_patch = smoothstep(0.58, 0.92, fbm2(xz * 0.31 + 7.7));
-	grass = mix(grass, grass * vec3(0.82, 0.94, 0.88), dark_patch * 0.28);
-	// sun-bleached tips and dry patches
-	vec3 dry = vec3(0.30, 0.28, 0.11) * mix(0.8, 1.2, n_large);
-	float dry_w = smoothstep(0.50, 0.86, n_large + n_mid * 0.30) * smoothstep(0.0, 0.35, slope);
-	grass = mix(grass, dry, dry_w * 0.50);
+	vec3 grass = base * mix(0.56, 1.24, n_macro);
+	grass *= mix(0.74, 1.18, n_large);
+	grass *= mix(0.84, 1.12, n_mid);
+	// Natural wild meadows: muted moss-olive, warm ochre-russet dry patches and
+	// cool deep-clover hollows break up the sheet.
+	float patch = smoothstep(0.38, 0.78, fbm2(xz * 0.16 + 23.1));
+	grass = mix(grass, grass * vec3(1.08, 0.92, 0.62), patch * 0.42);
+	float dark_patch = smoothstep(0.55, 0.90, fbm2(xz * 0.31 + 7.7));
+	grass = mix(grass, grass * vec3(0.70, 0.86, 0.82), dark_patch * 0.40);
+	// sun-bleached tips and dry ochre bracken patches. A share of them also
+	// appears on flat ground so the meadow never reads as one even green sheet.
+	vec3 dry = vec3(0.24, 0.21, 0.10) * mix(0.78, 1.16, n_large);
+	float dry_w = smoothstep(0.48, 0.86, n_large + n_mid * 0.30) * (0.30 + 0.70 * smoothstep(0.0, 0.35, slope));
+	grass = mix(grass, dry, dry_w * 0.46);
 	float autumn_tone = season_autumn * (1.0 - season_winter) * smoothstep(0.35, 0.75, n_large);
-	grass = mix(grass, grass * vec3(1.34, 0.82, 0.38), autumn_tone * 0.58);
-	grass = mix(grass, grass * vec3(0.70, 0.78, 0.66), season_winter * 0.55);
+	grass = mix(grass, grass * vec3(1.30, 0.80, 0.38), autumn_tone * 0.58);
+	grass = mix(grass, grass * vec3(0.68, 0.76, 0.66), season_winter * 0.55);
 	grass *= mix(1.0, 0.86 + 0.20 * n_large, season_summer * 0.45);
 	// a little blade-level speckle (fades out with distance)
 	float blades = vnoise(xz * 34.0 + vec2(0.0, xz.x * 1.7));
-	grass *= mix(1.0, mix(0.76, 1.22, blades), detail_fade * 0.9);
-	grass *= mix(1.0, 0.90 + 0.18 * n_grain, detail_fade * 0.7);
+	grass *= mix(1.0, mix(0.74, 1.22, blades), detail_fade * 0.9);
+	grass *= mix(1.0, 0.88 + 0.20 * n_grain, detail_fade * 0.75);
+	// Painterly meadow grade: compress raw chroma toward a mossy neutral so broad
+	// fields read as painted masses rather than a flat saturated lawn, then nudge
+	// the residue toward warm olive. Luminance is preserved, so the tonal shape of
+	// the light stays exactly where the sun put it.
+	float grass_luma = dot(grass, vec3(0.2126, 0.7152, 0.0722));
+	grass = mix(vec3(grass_luma), grass, 0.66);
+	grass = mix(grass, grass * vec3(1.06, 1.00, 0.86), 0.40);
+	// Broad dappling gives a sunlit lawn warm and cool passages instead of one
+	// even tone. Cheap low-frequency noise, ground-only, no extra draw call.
+	float dapple = fbm2_fast(xz * 0.045 + 41.7);
+	grass *= mix(0.88, 1.12, dapple);
+	grass = mix(grass, grass * vec3(1.16, 1.04, 0.72), smoothstep(0.58, 0.86, dapple) * 0.32);
 
-	// ---- rock / cliff -----------------------------------------------------
-	// Broad bedding planes, not tight stripes: the old 0.48 vertical frequency
-	// painted hard horizontal bands across every snowfield.
-	float strata = fbm2(vec2((xz.x + xz.y) * 0.042, wp.y * 0.19));
-	float mineral = smoothstep(0.62, 0.92, fbm2(xz * 0.9 + wp.yy * 0.6));
-	// A second, much larger rock formation mask gives mountains real ribs and
-	// buttresses instead of one continuous white scoop.
-	float crag = smoothstep(0.52, 0.84, fbm2(xz * 0.032 + 27.4) + slope * 0.42);
-	vec3 rock_dark = vec3(0.105, 0.098, 0.090);
-	vec3 rock_light = vec3(0.385, 0.350, 0.300);
+	// ---- rock / cliff (triplanar strata + moss seams) ---------------------
+	vec3 tri_w = abs(v_nrm);
+	tri_w = pow(tri_w, vec3(4.0));
+	tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.001);
+	vec2 tri_uv_x = wp.zy * 0.18;
+	vec2 tri_uv_y = wp.xz * 0.18;
+	vec2 tri_uv_z = wp.xy * 0.18;
+	vec3 tri_rock_albedo = texture(soil_albedo, tri_uv_x).rgb * tri_w.x
+		+ texture(soil_albedo, tri_uv_y).rgb * tri_w.y
+		+ texture(soil_albedo, tri_uv_z).rgb * tri_w.z;
+	float tri_luma = dot(tri_rock_albedo, vec3(0.2126, 0.7152, 0.0722));
+	float strata = fbm2(vec2((xz.x + xz.y) * 0.046, wp.y * 0.22));
+	float vert_streak = fbm2(vec2((xz.x - xz.y) * 0.28, wp.y * 0.06));
+	float mineral = smoothstep(0.58, 0.90, fbm2(xz * 0.85 + wp.yy * 0.55));
+	float crag = smoothstep(0.50, 0.84, fbm2(xz * 0.032 + 27.4) + slope * 0.42);
+	vec3 rock_dark = vec3(0.075, 0.080, 0.082);
+	vec3 rock_light = vec3(0.275, 0.262, 0.238);
 	vec3 rock = mix(rock_dark, rock_light, strata);
-	rock *= mix(0.78, 1.14, n_mid);
-	rock *= mix(1.0, 0.88, mineral * 0.55);
-	// damp, mossy seams on gentler rock faces
-	float moss = smoothstep(0.55, 0.95, fbm2(xz * 1.8 + wp.yy * 0.9)) * (1.0 - smoothstep(0.35, 0.7, slope));
-	rock = mix(rock, vec3(0.09, 0.17, 0.055), moss * 0.35);
+	rock *= mix(0.76, 1.16, n_mid);
+	rock *= mix(0.84, 1.18, tri_luma * 1.65);
+	rock *= mix(0.82, 1.06, vert_streak);
+	rock *= mix(1.0, 0.84, mineral * 0.60);
+	// Velvety moss on upward ledges and weathered rock seams
+	float moss = smoothstep(0.46, 0.88, fbm2(xz * 1.45 + wp.yy * 0.65)) * (1.0 - smoothstep(0.22, 0.66, slope));
+	rock = mix(rock, vec3(0.065, 0.125, 0.048), moss * 0.52);
 
 	// ---- sand / shore -----------------------------------------------------
-	vec3 sand = mix(vec3(0.52, 0.41, 0.24), vec3(0.78, 0.67, 0.45), n_fine);
-	sand *= mix(0.9, 1.08, n_mid);
-	float pebbles = smoothstep(0.72, 0.94, vnoise(xz * 8.5));
-	sand = mix(sand, sand * vec3(0.62, 0.60, 0.57), pebbles * 0.55);
+	vec3 sand = mix(vec3(0.42, 0.35, 0.23), vec3(0.64, 0.56, 0.40), n_fine);
+	sand *= mix(0.88, 1.08, n_mid);
+	float pebbles = smoothstep(0.70, 0.94, vnoise(xz * 8.5));
+	sand = mix(sand, sand * vec3(0.58, 0.57, 0.54), pebbles * 0.58);
 
 	// ---- dirt path + cobbles ---------------------------------------------
-	vec3 dirt = mix(vec3(0.115, 0.072, 0.040), vec3(0.26, 0.17, 0.095), n_mid);
-	dirt *= mix(0.86, 1.12, n_grain);
+	vec3 dirt = mix(vec3(0.095, 0.065, 0.040), vec3(0.21, 0.145, 0.088), n_mid);
+	dirt *= mix(0.84, 1.12, n_grain);
 	vec2 soil_uv = xz * soil_texture_scale;
 	vec3 soil_sample = texture(soil_albedo, soil_uv).rgb;
 	vec3 soil_normal_tangent = texture(soil_normal, soil_uv).xyz * 2.0 - 1.0;
-	float soil_fade = mix(0.38, 1.0, smoothstep(35.0, 110.0, dist));
-	vec3 soil_color = soil_sample * 1.55 * mix(0.82, 1.15, n_large);
-	// The soil photograph is a warm tan; uncorrected it read as a burnt orange ribbon
-	// ringing every paved edge once the distance fade took over.
-	soil_color = mix(soil_color, vec3(dot(soil_color, vec3(0.2126, 0.7152, 0.0722))), 0.30);
+	float soil_fade = mix(0.42, 1.0, smoothstep(35.0, 110.0, dist));
+	vec3 soil_color = soil_sample * 1.32 * mix(0.80, 1.14, n_large);
+	soil_color = mix(soil_color, vec3(dot(soil_color, vec3(0.2126, 0.7152, 0.0722))), 0.38);
 	dirt = mix(dirt, soil_color, soil_fade * 0.82);
 
-	// small, irregular setts with mortar and moss in the joints
+	// Weathered flagstone setts with mossy earth mortar
 	vec2 cp = xz * cobble_scale;
 	vec2 cip = floor(cp);
 	vec2 cfp = fract(cp);
@@ -186,18 +208,15 @@ void fragment() {
 	float edge = sqrt(cd2) - sqrt(cd1);
 	float cm = smoothstep(0.018, 0.095, edge);
 	float stone_rnd = hash12(cid);
-	vec3 stone = mix(vec3(0.145, 0.135, 0.122), vec3(0.295, 0.278, 0.250), stone_rnd);
-	stone *= mix(0.82, 1.12, vnoise(cid * 3.1 + xz * 1.6));
-	stone *= mix(0.90, 1.06, n_grain);
-	// subtle warm/cool per-stone mineral variation keeps the paving from reading as one flat white sheet
-	stone *= mix(vec3(1.0), vec3(1.06, 1.0, 0.90), hash12(cid + 7.3));
-	vec3 mortar = vec3(0.075, 0.070, 0.062) * mix(0.9, 1.1, n_grain);
+	vec3 stone = mix(vec3(0.115, 0.112, 0.105), vec3(0.235, 0.224, 0.204), stone_rnd);
+	stone *= mix(0.80, 1.12, vnoise(cid * 3.1 + xz * 1.6));
+	stone *= mix(0.88, 1.08, n_grain);
+	stone *= mix(vec3(1.0), vec3(1.04, 1.0, 0.92), hash12(cid + 7.3));
+	vec3 mortar = vec3(0.062, 0.064, 0.050) * mix(0.9, 1.1, n_grain);
 	vec3 cobble = mix(mortar, stone, cm);
-	cobble = mix(cobble, cobble * vec3(0.80, 0.93, 0.66), (1.0 - cm) * 0.20);
-	// Distant paving becomes a calm gravel tone instead of a field of shimmering
-	// one-pixel setts. The transition starts well beyond conversational range.
+	cobble = mix(cobble, vec3(0.075, 0.115, 0.050), (1.0 - cm) * 0.38);
 	float path_far = smoothstep(40.0, 95.0, dist);
-	vec3 cobble_far = mix(vec3(0.205, 0.188, 0.158), vec3(0.310, 0.282, 0.236), n_large);
+	vec3 cobble_far = mix(vec3(0.165, 0.155, 0.135), vec3(0.250, 0.232, 0.200), n_large);
 	cobble = mix(cobble, cobble_far, path_far);
 
 	// ---- blend masks ------------------------------------------------------
@@ -276,7 +295,7 @@ void fragment() {
 	// Soft ambient occlusion in the creases of the land.
 	AO = mix(1.0, 0.82, smoothstep(0.25, 0.65, slope));
 	AO *= mix(1.0, 0.9, (1.0 - cm) * smoothstep(0.55, 0.9, v_col.a));
-	BACKLIGHT = grass * (0.08 + 0.09 * n_mid) * grass_detail * (1.0 - rock_w);
+	BACKLIGHT = grass * (0.08 + 0.09 * n_mid + 0.22 * golden_light) * grass_detail * (1.0 - rock_w);
 
 	// ---- micro relief -----------------------------------------------------
 	// Two-scale normal perturbation, faded with distance so it never aliases.

@@ -754,23 +754,59 @@ func _build_guild() -> void:
 		guild_col.add_child(UIKit.label("Level %d   ·   Renown %d" % [int(current.get("level", 1)), int(current.get("renown", 0))], 15, UIKit.DIM))
 		guild_col.add_child(_wrapped_label(str(current.get("description", "")), 14, UIKit.DIM))
 		guild_col.add_child(UIKit.label("MEMBERS (%d/50)" % current.get("members", {}).size(), 15, UIKit.GOLD))
-		for member_name in current.get("members", {}).keys():
-			var m: Dictionary = current.members[member_name]
-			guild_col.add_child(_wrapped_label("%s  —  %s" % [str(member_name), str(m.get("role", "member")).capitalize()], 15))
-		if not current.get("requests", []).is_empty():
+		var my_key := GuildSystem._my_member_key()
+		var my_role := str(current.get("members", {}).get(my_key, {}).get("role", ""))
+		for member_key in current.get("members", {}).keys():
+			var m: Dictionary = current.members[member_key]
+			var display := str(m.get("name", member_key))
+			var role := str(m.get("role", "member"))
+			var m_row := HBoxContainer.new()
+			var m_label := _wrapped_label("%s  —  %s" % [display, role.capitalize()], 15)
+			m_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			m_row.add_child(m_label)
+			if my_role == "leader" and str(member_key) != my_key:
+				var mk := str(member_key)
+				var promo := UIKit.button("Demote" if role == "officer" else "Promote", 12)
+				promo.pressed.connect(func() -> void:
+					GuildSystem.set_member_role(mk, "member" if role == "officer" else "officer")
+					_refresh())
+				m_row.add_child(promo)
+				var kick := UIKit.button("Kick", 12, UIKit.BAD)
+				kick.pressed.connect(func() -> void:
+					GuildSystem.remove_member(mk)
+					_refresh())
+				m_row.add_child(kick)
+			guild_col.add_child(m_row)
+		var reqs_v: Variant = current.get("requests", {})
+		var req_keys: Array = reqs_v.keys() if reqs_v is Dictionary else (reqs_v if reqs_v is Array else [])
+		if not req_keys.is_empty():
 			guild_col.add_child(UIKit.label("JOIN REQUESTS", 15, UIKit.GOLD))
-			for applicant in current.get("requests", []):
+			for applicant_key in req_keys:
+				var app_display := str(reqs_v[applicant_key]) if reqs_v is Dictionary else str(applicant_key)
 				var request_row := HBoxContainer.new()
-				request_row.add_child(_wrapped_label(str(applicant), 14))
+				request_row.add_child(_wrapped_label(app_display, 14))
 				var accept := UIKit.button("Accept", 13)
-				var applicant_name: String = str(applicant)
+				var applicant_id: String = str(applicant_key)
 				var guild_id: String = str(current.get("id", ""))
 				accept.pressed.connect(func() -> void:
-					GuildSystem.accept_member(guild_id, applicant_name)
+					GuildSystem.accept_member(guild_id, applicant_id)
 					_refresh())
 				request_row.add_child(accept)
 				guild_col.add_child(request_row)
-		var leave := UIKit.button("Leave Guild (7-day joining cooldown)", 14, UIKit.BAD)
+		if MMORPGNetwork.is_online() and GuildSystem._has_permission("invite"):
+			guild_col.add_child(UIKit.label("ONLINE PLAYERS TO INVITE", 14, UIKit.TEAL))
+			var my_peer := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+			for pid_v in MMORPGNetwork.world_roster.keys():
+				var pid := int(pid_v)
+				if pid == my_peer:
+					continue
+				var inv_row := HBoxContainer.new()
+				inv_row.add_child(_wrapped_label("%s (#%d)" % [str(MMORPGNetwork.world_roster[pid_v]), pid], 13))
+				var inv_btn := UIKit.button("Invite to Guild", 12)
+				inv_btn.pressed.connect(func() -> void: GuildSystem.invite_peer(pid))
+				inv_row.add_child(inv_btn)
+				guild_col.add_child(inv_row)
+		var leave := UIKit.button("Leave Guild" if MMORPGNetwork.is_online() else "Leave Guild (7-day joining cooldown)", 14, UIKit.BAD)
 		leave.pressed.connect(func() -> void:
 			GuildSystem.leave_guild()
 			_refresh())
@@ -802,27 +838,50 @@ func _build_guild() -> void:
 	party_col.add_child(UIKit.label("HUNTING PARTY", 22, UIKit.GOLD))
 	var party: Dictionary = PartySystem.get_snapshot()
 	if not bool(party.get("active", false)):
-		party_col.add_child(_wrapped_label("Create a temporary party for dungeon hunting. Guild membership is not required.", 14, UIKit.DIM))
+		party_col.add_child(_wrapped_label("Create a party for dungeon co-op, shared XP, and hunt targets.", 14, UIKit.DIM))
 		var make_party := UIKit.button("Create Party", 16)
 		make_party.pressed.connect(func() -> void:
-			PartySystem.create_party()
+			PartySystem.create_online_party(MMORPGNetwork.local_character_name)
 			_refresh())
 		party_col.add_child(make_party)
+		if MMORPGNetwork.is_online() and not MMORPGNetwork.pending_party_invite_id.is_empty():
+			var acc_party := UIKit.button("Accept Pending Party Invite", 14, UIKit.GOOD)
+			acc_party.pressed.connect(func() -> void:
+				PartySystem.accept_online_invite(MMORPGNetwork.pending_party_invite_id)
+				_refresh())
+			party_col.add_child(acc_party)
 	else:
 		party_col.add_child(_wrapped_label("Party: %s" % str(party.get("party_id", "")), 14, UIKit.GOOD))
 		for member in party.get("members", []):
 			party_col.add_child(_wrapped_label("%s — %s%s" % [str(member.get("name", "Adventurer")), str(member.get("role", "member")).capitalize(), " (Ready)" if bool(member.get("ready", false)) else ""], 14))
-		var invite_id := LineEdit.new()
-		invite_id.placeholder_text = "Future player ID"
-		party_col.add_child(invite_id)
-		var invite_name := LineEdit.new()
-		invite_name.placeholder_text = "Adventurer name"
-		party_col.add_child(invite_name)
-		var invite := UIKit.button("Add Local Test Member", 14)
-		invite.pressed.connect(func() -> void:
-			if PartySystem.invite_local_member(invite_id.text, invite_name.text):
-				_refresh())
-		party_col.add_child(invite)
+		if MMORPGNetwork.is_online():
+			party_col.add_child(UIKit.label("ONLINE PLAYERS", 14, UIKit.TEAL))
+			var my_peer := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+			for pid_v in MMORPGNetwork.world_roster.keys():
+				var pid := int(pid_v)
+				if pid == my_peer:
+					continue
+				var prow := HBoxContainer.new()
+				prow.add_child(_wrapped_label("%s (#%d)" % [str(MMORPGNetwork.world_roster[pid_v]), pid], 13))
+				var pinv := UIKit.button("Invite", 12)
+				pinv.pressed.connect(func() -> void: PartySystem.invite_online_peer(pid))
+				prow.add_child(pinv)
+				var ptrade := UIKit.button("Trade", 12)
+				ptrade.pressed.connect(func() -> void: MMORPGNetwork.request_player_trade(pid))
+				prow.add_child(ptrade)
+				party_col.add_child(prow)
+		else:
+			var invite_id := LineEdit.new()
+			invite_id.placeholder_text = "Player ID"
+			party_col.add_child(invite_id)
+			var invite_name := LineEdit.new()
+			invite_name.placeholder_text = "Adventurer name"
+			party_col.add_child(invite_name)
+			var invite := UIKit.button("Add Local Test Member", 14)
+			invite.pressed.connect(func() -> void:
+				if PartySystem.invite_local_member(invite_id.text, invite_name.text):
+					_refresh())
+			party_col.add_child(invite)
 		var target := LineEdit.new()
 		target.placeholder_text = "Hunt target / rare monster"
 		target.text = str(party.get("hunting_target", ""))
@@ -830,12 +889,14 @@ func _build_guild() -> void:
 		var set_target := UIKit.button("Set Hunting Target", 14)
 		set_target.pressed.connect(func() -> void: PartySystem.set_hunting_target(target.text))
 		party_col.add_child(set_target)
-		var disband := UIKit.button("Disband Party", 14, UIKit.BAD)
+		var disband := UIKit.button("Leave Party" if MMORPGNetwork.is_online() else "Disband Party", 14, UIKit.BAD)
 		disband.pressed.connect(func() -> void:
-			PartySystem.disband_party()
+			if MMORPGNetwork.is_online():
+				PartySystem.leave_online_party()
+			else:
+				PartySystem.disband_party()
 			_refresh())
 		party_col.add_child(disband)
-	party_col.add_child(_wrapped_label("Online invites and peer synchronization will be enabled when networking is added.", 12, UIKit.DIM))
 
 # ---------------------------------------------------------------------------
 # Skills

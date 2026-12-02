@@ -4,13 +4,13 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 shallow_color : source_color = vec3(0.075, 0.46, 0.38);
-uniform vec3 deep_color : source_color = vec3(0.012, 0.095, 0.16);
-uniform float depth_scale = 0.34;
-uniform float wave_strength = 0.30;
-uniform float foam_width = 0.72;
-uniform float caustic_strength = 0.36;
-uniform vec3 foam_color : source_color = vec3(0.96, 0.99, 1.0);
+uniform vec3 shallow_color : source_color = vec3(0.065, 0.22, 0.20);
+uniform vec3 deep_color : source_color = vec3(0.012, 0.048, 0.068);
+uniform float depth_scale = 0.38;
+uniform float wave_strength = 0.26;
+uniform float foam_width = 0.65;
+uniform float caustic_strength = 0.32;
+uniform vec3 foam_color : source_color = vec3(0.84, 0.89, 0.88);
 uniform float day_light = 1.0;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.82);
@@ -111,10 +111,10 @@ void fragment() {
 	water_col *= mix(0.24, 1.0, day_light);
 	vec3 col = mix(refr, water_col, clamp(dk * 0.92 + 0.035, 0.0, 0.97));
 
-	// Fresnel brightening toward grazing angles (sky light scattering).
+	// Fresnel brightening toward grazing angles (misty silver-teal sky reflection).
 	vec3 view_dir = normalize(CAMERA_POSITION_WORLD - v_world);
-	float fresnel = pow(1.0 - clamp(dot(nview, normalize((VIEW_MATRIX * vec4(view_dir, 0.0)).xyz)), 0.0, 1.0), 4.0);
-	col = mix(col, mix(water_col, vec3(0.55, 0.70, 0.86) * mix(0.18, 1.0, day_light), 0.55), fresnel * 0.24);
+	float fresnel = pow(1.0 - clamp(dot(nview, normalize((VIEW_MATRIX * vec4(view_dir, 0.0)).xyz)), 0.0, 1.0), 3.6);
+	col = mix(col, mix(water_col, vec3(0.48, 0.58, 0.60) * mix(0.18, 1.0, day_light), 0.62), fresnel * 0.42);
 
 	// ---- sun / moon glitter ----------------------------------------------
 	// At night the sun is below the horizon; mirror its direction to the moon so
