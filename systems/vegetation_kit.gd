@@ -646,6 +646,95 @@ static func _build_deadwood() -> ArrayMesh:
 	return mesh
 
 # ---------------------------------------------------------------------------
+# Fruit mesh variants — simple Area3D meshes that can be spawned as children
+# of mature trees. Each fruit type has a distinct size/color so they read as
+# different collectibles while reusing the same shader infrastructure.
+# ---------------------------------------------------------------------------
+static func _build_broadleaf_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Apple-like fruit: slightly squashed sphere with stem depression
+	var center := Vector3(0, 0, 0)
+	var radius := 0.18
+	MeshKit.sphere_blob(tool, center, radius, 12, Color(0.95, 0.45, 0.35), Color(0.88, 0.38, 0.28))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.85, 0.60, 1.0, 0.9, 3.4))
+	tool.commit(mesh)
+	return mesh
+
+static func _build_cherry_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Cherry: small round fruit with red color
+	var center := Vector3(0, 0, 0)
+	var radius := 0.08
+	MeshKit.sphere_blob(tool, center, radius, 12, Color(0.98, 0.35, 0.30), Color(0.90, 0.25, 0.22))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.85, 0.70, 1.0, 0.9, 3.0))
+	tool.commit(mesh)
+	return mesh
+
+static func _build_pine_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Pine cone: elongated conical shape
+	var center := Vector3(0, 0.08, 0)
+	var radius := Vector2(0.16, 0.08)
+	MeshKit.cylinder_blob(tool, center, radius, 0.25, 0.12, 8, Color(0.45, 0.35, 0.25), Color(0.35, 0.25, 0.15))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.88, 0.55, 1.0, 0.9, 4.0))
+	tool.commit(mesh)
+	return mesh
+
+static func _build_redwood_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Redwood cone: larger woody cone
+	var center := Vector3(0, 0.12, 0)
+	var radius := Vector2(0.25, 0.10)
+	MeshKit.cylinder_blob(tool, center, radius, 0.45, 0.18, 10, Color(0.35, 0.22, 0.15), Color(0.25, 0.15, 0.08))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.88, 0.50, 1.0, 0.9, 4.5))
+	tool.commit(mesh)
+	return mesh
+
+static func _build_willow_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Willow catkins/berries: small elongated oval
+	var center := Vector3(0, 0.04, 0)
+	var radius := Vector2(0.12, 0.05)
+	MeshKit.sphere_blob(tool, center, 0.07, 12, Color(0.78, 0.52, 0.22), Color(0.68, 0.42, 0.12))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.85, 0.58, 1.0, 0.9, 3.2))
+	tool.commit(mesh)
+	return mesh
+
+static func _build_baobab_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Baobab fruit: large oval, mango-shaped
+	var center := Vector3(0, 0.10, 0)
+	var radius := Vector2(0.22, 0.14)
+	MeshKit.sphere_blob(tool, center, 0.16, 12, Color(0.55, 0.30, �.15), Color(0.45, 0.25, 0.10))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.85, 0.52, 1.0, 0.9, 5.0))
+	tool.commit(mesh)
+	return mesh
+
+static func _build_jungle_fruit() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Jungle fruit: bright tropical fruit
+	var center := Vector3(0, 0, 0)
+	var radius := 0.14
+	MeshKit.sphere_blob(tool, center, radius, 12, Color(0.95, 0.65, 0.15), Color(0.85, 0.55, 0.05))
+	tool.set_material(_foliage_material(0.0, 0.0, 1.0, 0.85, 0.65, 1.0, 0.9, 3.5))
+	tool.commit(mesh)
+	return mesh
+
+# ---------------------------------------------------------------------------
 # Ground cover and props
 # ---------------------------------------------------------------------------
 static func _build_bush() -> ArrayMesh:

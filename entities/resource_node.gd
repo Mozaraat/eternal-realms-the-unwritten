@@ -36,6 +36,12 @@ const CONFIGS: Dictionary = {
 	"pine_resin": {"tier": 2, "item": "pine_resin", "skill": "woodcutting", "charges": 2, "time": 2.4, "base": 0.60, "respawn": 200.0, "gain": 0.36, "min_q": 1, "max_q": 3, "verb": "Tap", "label": "Resin Pine"},
 	"dry_herb": {"tier": 1, "item": "dry_herb", "skill": "herbalism", "charges": 2, "time": 1.3, "base": 0.72, "respawn": 120.0, "gain": 0.30, "min_q": 1, "max_q": 3, "verb": "Gather", "label": "Sun-Dried Herbs"},
 	"olive": {"tier": 1, "item": "olive", "skill": "herbalism", "charges": 2, "time": 1.6, "base": 0.68, "respawn": 150.0, "gain": 0.32, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Olive Grove"},
+	"wild_apple": {"tier": 1, "item": "wild_apple", "skill": "woodcutting", "charges": 3, "time": 2.0, "base": 0.65, "respawn": 180.0, "gain": 0.30, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Wild Apple Tree"},
+	"orange_tree": {"tier": 1, "item": "orange", "skill": "woodcutting", "charges": 3, "time": 2.0, "base": 0.63, "respawn": 180.0, "gain": 0.31, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Orange Tree"},
+	"pear_tree": {"tier": 1, "item": "pear", "skill": "woodcutting", "charges": 3, "time": 2.0, "base": 0.66, "respawn": 180.0, "gain": 0.30, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Pear Tree"},
+	"plum_tree": {"tier": 1, "item": "plum", "skill": "woodcutting", "charges": 3, "time": 2.0, "base": 0.67, "respawn": 180.0, "gain": 0.32, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Plum Tree"},
+	"peach_tree": {"tier": 1, "item": "peach", "skill": "woodcutting", "charges": 3, "time": 2.0, "base": 0.64, "respawn": 180.0, "gain": 0.33, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Peach Tree"},
+	"banana_bush": {"tier": 1, "item": "banana", "skill": "woodcutting", "charges": 3, "time": 2.0, "base": 0.62, "respawn": 200.0, "gain": 0.29, "min_q": 1, "max_q": 3, "verb": "Harvest", "label": "Banana Bush"},
 	"hide": {"tier": 1, "item": "hide", "skill": "herbalism", "charges": 1, "time": 1.8, "base": 0.66, "respawn": 220.0, "gain": 0.30, "min_q": 1, "max_q": 2, "verb": "Collect", "label": "Shed Hide", "tool": ""},
 	# Authored rare sites: richer than roadside nodes, gated by tier and slow to return.
 	"crystal_vein": {"tier": 4, "item": "moonstone_ore", "skill": "mining", "charges": 2, "time": 3.4, "base": 0.40, "respawn": 600.0, "gain": 0.55, "min_q": 1, "max_q": 2, "verb": "Mine", "label": "Crystal Vein"},
