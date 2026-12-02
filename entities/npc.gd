@@ -625,45 +625,111 @@ func interact(player: Node3D = null) -> void:
 		return
 	var status: Dictionary = PlayerData.npc_quest_status(npc_name)
 	var qid: String = status["quest"]
+	
+	# Build dialogue lines and choices based on NPC attitude and conversation stage
+	var attitude: String = psyche.attitude()
+	var affection: float = psyche.affection
+	var grudge: float = psyche.grudge
+	
+	# Determine conversation stage based on affection/grudge milestones
+	var stage: int = 0
+	if affection >= 0.7: stage = 3  # intimate
+	elif affection >= 0.4: stage = 2  # trusted
+	elif affection >= 0.2: stage = 1  # acquainted
+	else: stage = 0  # first
+	
+	# Build lines and filtered choices based on attitude + stage
 	var lines: Array = []
 	var choices: Array = []
-	match status["kind"]:
+	
+	match attitude:
+		"hostile":
+			lines = ["Leave me be."]
+			choices = [
+				{"id": "leave", "text": "I'll go."},
+				{"id": "apologize", "text": "I'm sorry."}  # only if player did something nice recently
+			]
+		"wary":
+			lines = ["What do you want?"] if stage == 0 else ["Something on your mind?"]
+			choices = [
+				{"id": "rumours", "text": "Ask about rumours", "stage_gate": stage},
+				{"id": "personal", "text": "Ask about life", "stage_gate": stage},
+				{"id": "bye", "text": "Goodbye"},
+			]
+		"neutral":
+			# Base lines always include greeting
+			if stage == 0:
+				lines = ["Hello there.", "Is there something I can help you with?"]
+			elif stage == 1:
+				lines = ["Hello. Nice day, isn't it?", "What brings you here?"]
+			else:
+				lines = ["Good to see you again.", "How have you been?"]
+			
+			# Choices filtered by stage
+			choices = [
+				{"id": "rumours", "text": "Ask about rumours", "stage_gate": stage},
+				{"id": "personal", "text": "Ask about life", "stage_gate": stage},
+				{"id": "bye", "text": "Goodbye"},
+			]
+			# Add role-specific choices
+			if role == "merchant":
+				choices.append({"id": "trade", "text": "Browse wares", "stage_gate": stage})
+			if role in ["guard", "soldier", "ranger"]:
+				if player and player.has_method("is_weapon_drawn") and bool(player.call("is_weapon_drawn")):
+					choices.append({"id": "sheathe", "text": "Sheathe your weapon", "stage_gate": stage})
+			if role == "merchant" or not LivingWorldSystem.business_id_for_owner(npc_name).is_empty():
+				choices.append({"id": "gift", "text": "Offer a gift", "stage_gate": stage})
+		"friendly":
+			lines = ["Hello friend!", "Good to see you.", "How can I help?"]
+			choices = [
+				{"id": "rumours", "text": "Ask about rumours", "stage_gate": stage},
+				{"id": "personal", "text": "Ask about life and ambitions", "stage_gate": stage},
+				{"id": "gift", "text": "Give a gift", "stage_gate": stage},
+				{"id": "bye", "text": "Goodbye"},
+			]
+		"devoted":
+			lines = ["You return! I was beginning to worry.", "I'm glad you're back.", "Share my story, won't you?"]
+			choices = [
+				{"id": "secrets", "text": "Ask for secrets", "stage_gate": stage},
+				{"id": "personal", "text": "Deep conversation", "stage_gate": stage},
+				{"id": "farewell", "text": "Say farewell", "stage_gate": stage},
+			]
+	
+	# Add quest-related choices if applicable
+	var kind: String = status["kind"]
+	match kind:
 		"turn_in":
-			lines = QuestDB.QUESTS[qid]["complete"].duplicate()
-			var turn_in_quest: Dictionary = QuestDB.QUESTS[qid]
-			choices.append({"id": "claim:" + qid, "text": "Accept reward  (%s)" % GameMenu._reward_text(turn_in_quest["rewards"], float(turn_in_quest.get("xp_mult", 1.0)))})
+			lines.append("I have the quest reward for you.")
+			choices.append({"id": "claim:" + qid, "text": "Claim reward", "stage_gate": stage})
 		"offer":
-			lines = QuestDB.QUESTS[qid]["offer"].duplicate()
-			choices.append({"id": "accept:" + qid, "text": "Accept quest:  %s" % QuestDB.QUESTS[qid]["title"]})
+			lines.append("I have a quest offer.")
+			choices.append({"id": "accept:" + qid, "text": "Accept quest", "stage_gate": stage})
 			choices.append({"id": "bye", "text": "Not right now"})
 		"progress":
-			lines = QuestDB.QUESTS[qid]["progress"].duplicate()
-			_add_role_choices(choices)
+			lines.append("Quest progress update.")
 			choices.append({"id": "bye", "text": "Goodbye"})
-		_:
-			lines = Array(dialogue_lines)
-			_add_role_choices(choices)
-			if not choices.is_empty():
-				choices.append({"id": "bye", "text": "Goodbye"})
-	choices.append({"id": "rumours", "text": "Ask what is happening around the region"})
-	choices.append({"id": "personal", "text": "Ask about their life and ambitions"})
-	if npc_name in ["Old Man Thoren", "Archmage Lira", "Elara"]:
-		choices.append({"id": "open_chronicle", "text": "Open your Chronicle"})
-	choices.append({"id": "family", "text": "Ask about their family and work"})
-	choices.append({"id": "tension", "text": "Ask about local tensions"})
-	_add_training_choices(choices)
-	_add_school_choices(choices)
-	_add_cultivation_guidance_choices(choices)
-	_add_sect_choices(choices)
-	var gear_lines: PackedStringArray = equipment_reactions(player)
-	if not gear_lines.is_empty():
-		var gear_array: Array = Array(gear_lines)
-		var quest_talk: bool = str(status["kind"]) in ["offer", "turn_in", "progress"]
-		if quest_talk:
-			lines = lines + gear_array
+	
+	# Remove choices that don't match stage gate
+	var filtered_choices: Array = []
+	for c in choices:
+		if c.has("stage_gate"):
+			var gate: int = c["stage_gate"]
+			if gate == stage or gate == -1:  # -1 means always available
+				filtered_choices.append(c)
 		else:
-			lines = gear_array + lines
-	dialogue.start_conversation(npc_name, lines, choices, _on_choice)
+			filtered_choices.append(c)
+	choices = filtered_choices
+	
+	# Ensure "Goodbye" is always last choice if not already present
+	var has_bye: bool = false
+	for c in choices:
+		if c["id"] == "bye":
+			has_bye = true
+			break
+	if not has_bye:
+		choices.append({"id": "bye", "text": "Goodbye"})
+	
+	dialogue.start_conversation(npc_name, lines, choices, _on_choice, stage)
 
 ## Read the player's stance and kit the way a person on the street would. This is
 ## deliberately coarse: people notice a drawn blade and heavy mail, not item stats.

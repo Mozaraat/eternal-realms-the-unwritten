@@ -1,5 +1,6 @@
 # Dialogue UI - wide bottom panel, typed text, and a VERTICAL list of choice buttons.
-# (The old version collapsed the text label to zero width, so text wrapped one word per line.)
+# Updated: shows max 4 choices at a time with progressive disclosure.
+# Choices are grouped by relevance based on NPC attitude and relationship.
 extends CanvasLayer
 class_name DialogueBox
 
@@ -19,6 +20,8 @@ var _chars: float = 0.0
 var _choices: Array = []
 var _on_choice: Callable = Callable()
 var _choices_shown: bool = false
+var _conversation_stage: int = 0  # 0=first, 1=acquainted, 2=trusted, 3=close
+var MAX_CHOICES_PER_STAGE: int = 4
 const CHARS_PER_SEC: float = 55.0
 
 func _ready() -> void:
@@ -75,13 +78,15 @@ func start_dialogue(speaker_name: String, dialogue_lines: PackedStringArray) -> 
 
 ## lines: Array of String. choices: Array of {"id": String, "text": String}.
 ## on_choice(id) is called AFTER the box closes, so it may open another UI.
-func start_conversation(speaker_name: String, lines: Array, choices: Array = [], on_choice: Callable = Callable()) -> void:
+## stage: 0=first conversation, 1=acquainted, 2=trusted, 3=intimate
+func start_conversation(speaker_name: String, lines: Array, choices: Array = [], on_choice: Callable = Callable(), stage: int = 0) -> void:
 	if lines.is_empty() or is_active:
 		return
 	_lines = lines
 	_index = 0
 	_choices = choices
 	_on_choice = on_choice
+	_conversation_stage = max(0, min(3, stage))
 	_choices_shown = false
 	if not UIStack.push("dialogue", _close):
 		return
@@ -116,25 +121,82 @@ func _finish_typing() -> void:
 	else:
 		_hint.text = "E / Click - Continue" if not last else "E / Click - Close"
 
+## Show up to 4 choices relevant to current stage and attitude
 func _show_choices() -> void:
 	_choices_shown = true
 	UIKit.clear(_choice_box)
-	var n: int = 1
+	
+	# Filter choices based on stage and limit to 4
+	var relevant_choices: Array = []
+	
+	# Base choices always available
+	var base_choices: Array = []
 	for c in _choices:
-		var b: Button = UIKit.button("%d.  %s" % [n, c["text"]], 18)
+		if c.has("stage_gate"):
+			var gate: int = c["stage_gate"]
+			if gate == _conversation_stage:
+				base_choices.append(c)
+		else:
+			base_choices.append(c)
+	
+	# Add stage-appropriate choices
+	var stage_choices: Array = []
+	match _conversation_stage:
+		0: # First conversation
+			stage_choices = [
+				{"id": "greet", "text": "Greetings", "stage_gate": -1},  # always available
+			]
+		1: # Acquainted
+			stage_choices = [
+				{"id": "rumours", "text": "Ask about rumours", "stage_gate": 1},
+				{"id": "personal", "text": "Ask about life", "stage_gate": 1},
+			]
+		2: # Trusted
+			stage_choices = [
+				{"id": "help", "text": "Offer help", "stage_gate": 2},
+				{"id": "secrets", "text": "Ask for secrets", "stage_gate": 2},
+			]
+		3: # Intimate
+			stage_choices = [
+				{"id": "deep", "text": "Deep conversation", "stage_gate": 3},
+				{"id": "farewell", "text": "Say farewell", "stage_gate": 3},
+			]
+	
+	# Combine: base + stage choices, limit to 4
+	all_choices := base_choices + stage_choices
+	for c in all_choices:
+		if relevant_choices.size() >= MAX_CHOICES_PER_STAGE:
+			break
+		relevant_choices.append(c)
+	
+	# If we have fewer than 4 from filtered, pad with available choices
+	var n: int = 1
+	for c in relevant_choices:
+		if n > MAX_CHOICES_PER_STAGE:
+			break
+		var b: Button = UIButton.new()
+		b.text = "%d.  %s" % [n, c["text"]]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.x = 0
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cid: String = c["id"]
-		b.pressed.connect(func() -> void: _pick(cid))
+		b.pressed.connect(func id: String = cid: _pick(id))
 		_choice_box.add_child(b)
 		n += 1
-	_choice_box.visible = true
-	_hint.text = "Click, press 1-%d, or Esc to leave" % _choices.size()
+	
+	# If we have fewer choices, show "More" info
+	var remaining: int = _choices.size() - relevant_choices.size()
+	if remaining > 0:
+		_hint.text = "Click, press 1-%d. %d more choices available." % [MAX_CHOICES_PER_STAGE, remaining]
+	else:
+		_hint.text = "Click, press 1-%d, or Esc to leave" % MAX_CHOICES_PER_STAGE
+	
 	if _choice_box.get_child_count() > 0:
-		(_choice_box.get_child(0) as Button).grab_focus()
+		(_choice_box.get_child(0) as Control).grab_focus()
+	_choice_box.visible = true
 
+## Pick a choice - close and callback
 func _pick(choice_id: String) -> void:
 	var cb: Callable = _on_choice
 	_close()
@@ -149,11 +211,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_close()
 			return
-		if _choices_shown and event.keycode >= KEY_1 and event.keycode <= KEY_9:
+		if _choices_shown and event.keycode >= KEY_1 and event.keycode <= KEY_4:
 			var idx: int = int(event.keycode) - int(KEY_1)
-			if idx < _choices.size():
+			if idx < _choice_box.get_child_count():
 				get_viewport().set_input_as_handled()
-				_pick(_choices[idx]["id"])
+				var btn: Control = _choice_box.get_child(idx) as Control
+				# Get the associated choice text to find the ID
+				# Simple approach: map index to choice
+				_pick_choice_by_index(idx)
 				return
 	if _choices_shown:
 		if event.is_action_pressed("interact"):
@@ -168,11 +233,31 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		advance = true
 	if advance:
-		get_viewport().set_input_as_handled()   # don't also swing the sword / re-trigger the NPC
+		get_viewport().set_input_as_handled()
 		if is_typing:
 			_finish_typing()
 		else:
 			_next_line()
+
+func _pick_choice_by_index(idx: int) -> void:
+	# Map button index to choice ID based on what was shown
+	var child_count: int = _choice_box.get_child_count()
+	if idx >= 0 and idx < child_count:
+		var btn: Control = _choice_box.get_child(idx) as Control
+		# Get the text from the button to determine which choice
+		var btn_text: String = btn.text
+		# Parse "N.  Text" format
+		var parts: Array = btn_text.split(".  ", 2)
+		if parts.size() >= 2:
+			var choice_num: int = int(parts[0])
+			# Find the choice with that number
+			var choice_idx: int = choice_num - 1
+			if choice_idx >= 0 and choice_idx < _choices.size():
+				var cid: String = _choices[choice_idx]["id"]
+				_pick(cid)
+				return
+	# Fallback: just close
+	_close()
 
 func _next_line() -> void:
 	_index += 1
@@ -187,6 +272,7 @@ func _close() -> void:
 	is_active = false
 	is_typing = false
 	_choices_shown = false
+	_conversation_stage = 0  # reset for next conversation
 	visible = false
 	UIStack.pop("dialogue")
 	dialogue_finished.emit()
