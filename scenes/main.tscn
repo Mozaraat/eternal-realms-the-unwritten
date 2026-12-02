@@ -1,0 +1,180 @@
+[gd_scene load_steps=44 format=3]
+
+[ext_resource type="Script" path="res://scenes/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://systems/npc_memory_system.gd" id="99_npc_memory"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://systems/world_generator.gd" id="3_world"]
+[ext_resource type="Script" path="res://systems/settlement_builder.gd" id="4_settlement"]
+[ext_resource type="PackedScene" path="res://ui/player_hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://ui/dialogue_box.tscn" id="6_dialogue"]
+[ext_resource type="PackedScene" path="res://ui/game_menu.tscn" id="7_skills"]
+[ext_resource type="PackedScene" path="res://ui/station_panel.tscn" id="10_station"]
+[ext_resource type="Script" path="res://systems/resource_spawner.gd" id="11_res"]
+[ext_resource type="Script" path="res://systems/ambient_life.gd" id="12_life"]
+[ext_resource type="Script" path="res://systems/day_night_cycle.gd" id="8_daynight"]
+[ext_resource type="Script" path="res://systems/enemy_spawner.gd" id="9_spawner"]
+[ext_resource type="Script" path="res://systems/boss_director.gd" id="13_boss"]
+[ext_resource type="Script" path="res://systems/overworld_threat_director.gd" id="43_threat"]
+[ext_resource type="Script" path="res://systems/fishing_system.gd" id="14_fish"]
+[ext_resource type="Script" path="res://systems/world_growth.gd" id="15_grow"]
+[ext_resource type="Script" path="res://systems/reputation_system.gd" id="16_rep"]
+[ext_resource type="Script" path="res://systems/scene_director.gd" id="17_scene"]
+[ext_resource type="Script" path="res://systems/settlement_growth.gd" id="18_settle"]
+[ext_resource type="PackedScene" path="res://ui/world_map.tscn" id="19_map"]
+[ext_resource type="Script" path="res://systems/gear_upgrade.gd" id="27_gear"]
+[ext_resource type="Script" path="res://systems/npc_jobs.gd" id="26_jobs"]
+[ext_resource type="Script" path="res://systems/resident_life_system.gd" id="45_resident_life"]
+[ext_resource type="Script" path="res://systems/dungeon_system.gd" id="25_dungeon"]
+[ext_resource type="Script" path="res://systems/poi_system.gd" id="24_poi"]
+[ext_resource type="Script" path="res://systems/caravan_system.gd" id="23_caravan"]
+[ext_resource type="Script" path="res://systems/audio_director.gd" id="22_audio"]
+[ext_resource type="Script" path="res://systems/weather_system.gd" id="21_weather"]
+[ext_resource type="Script" path="res://systems/immersion_director.gd" id="28_immersion"]
+[ext_resource type="Script" path="res://systems/world_society.gd" id="29_society"]
+[ext_resource type="Script" path="res://systems/world_activity_system.gd" id="30_activities"]
+[ext_resource type="Script" path="res://systems/environmental_exploration.gd" id="31_environment"]
+[ext_resource type="Script" path="res://systems/world_region_system.gd" id="33_regions"]
+[ext_resource type="Script" path="res://ui/chat_window.gd" id="32_chat"]
+[ext_resource type="Script" path="res://systems/sect_war_battlefield.gd" id="34_sect_war"]
+[ext_resource type="Script" path="res://ui/mmorpg_network_panel.gd" id="35_network_panel"]
+[ext_resource type="Script" path="res://systems/cultivation_realm.gd" id="36_cultivation_realm"]
+[ext_resource type="Script" path="res://systems/visual_quality_director.gd" id="37_visual_quality"]
+[ext_resource type="Script" path="res://systems/underwater_exploration.gd" id="39_underwater"]
+[ext_resource type="Script" path="res://systems/society_presence_system.gd" id="40_society_presence"]
+
+[ext_resource type="Script" path="res://systems/onboarding_guide.gd" id="41_onboard"]
+[ext_resource type="Script" path="res://ui/story_layer.gd" id="42_story"]
+[ext_resource type="Script" path="res://systems/world_detail_director.gd" id="44_detail"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldDetailDirector" type="Node" parent="."]
+script = ExtResource("44_detail")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="VisualQualityDirector" type="Node" parent="."]
+script = ExtResource("37_visual_quality")
+
+[node name="DayNightCycle" type="Node3D" parent="."]
+script = ExtResource("8_daynight")
+
+[node name="Sun" type="DirectionalLight3D" parent="DayNightCycle"]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 40, 0)
+shadow_enabled = true
+directional_shadow_mode = 2
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("3_world")
+
+[node name="Settlements" type="Node3D" parent="."]
+script = ExtResource("4_settlement")
+
+[node name="EnemySpawner" type="Node3D" parent="."]
+script = ExtResource("9_spawner")
+
+[node name="BossDirector" type="Node" parent="."]
+script = ExtResource("13_boss")
+
+[node name="OverworldThreatDirector" type="Node3D" parent="."]
+script = ExtResource("43_threat")
+
+[node name="FishingSystem" type="Node" parent="."]
+script = ExtResource("14_fish")
+
+[node name="UnderwaterExploration" type="Node3D" parent="."]
+script = ExtResource("39_underwater")
+
+[node name="WorldGrowth" type="Node" parent="."]
+script = ExtResource("15_grow")
+
+[node name="ReputationSystem" type="Node" parent="."]
+script = ExtResource("16_rep")
+
+[node name="SceneDirector" type="Node" parent="."]
+script = ExtResource("17_scene")
+
+[node name="SettlementGrowth" type="Node" parent="."]
+script = ExtResource("18_settle")
+
+[node name="ResourceSpawner" type="Node3D" parent="."]
+script = ExtResource("11_res")
+
+[node name="AmbientLife" type="Node3D" parent="."]
+script = ExtResource("12_life")
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 6, -12)
+
+[node name="PlayerHUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="DialogueBox" parent="." instance=ExtResource("6_dialogue")]
+
+[node name="GameMenu" parent="." instance=ExtResource("7_skills")]
+
+[node name="StationPanel" parent="." instance=ExtResource("10_station")]
+
+[node name="WorldMap" parent="." instance=ExtResource("19_map")]
+
+[node name="GearUpgrade" type="Node" parent="."]
+script = ExtResource("27_gear")
+
+[node name="NPCJobs" type="Node" parent="."]
+script = ExtResource("26_jobs")
+
+[node name="ResidentLifeSystem" type="Node" parent="."]
+script = ExtResource("45_resident_life")
+
+[node name="DungeonSystem" type="Node3D" parent="."]
+script = ExtResource("25_dungeon")
+
+[node name="POISystem" type="Node3D" parent="."]
+script = ExtResource("24_poi")
+
+[node name="CaravanSystem" type="Node" parent="."]
+script = ExtResource("23_caravan")
+
+[node name="NpcMemorySystem" type="Node" parent="."]
+script = ExtResource("99_npc_memory")
+
+[node name="SocietyPresence" type="Node3D" parent="."]
+script = ExtResource("40_society_presence")
+
+[node name="AudioDirector" type="Node" parent="."]
+script = ExtResource("22_audio")
+
+[node name="WeatherSystem" type="Node" parent="."]
+script = ExtResource("21_weather")
+
+[node name="ImmersionDirector" type="Node3D" parent="."]
+script = ExtResource("28_immersion")
+
+[node name="WorldSociety" type="Node" parent="."]
+script = ExtResource("29_society")
+
+[node name="WorldActivities" type="Node3D" parent="."]
+script = ExtResource("30_activities")
+
+[node name="EnvironmentalExploration" type="Node3D" parent="."]
+script = ExtResource("31_environment")
+
+[node name="WorldRegionSystem" type="Node" parent="."]
+script = ExtResource("33_regions")
+
+[node name="ChatWindow" type="CanvasLayer" parent="."]
+script = ExtResource("32_chat")
+
+[node name="SectWarBattlefield" type="Node3D" parent="."]
+script = ExtResource("34_sect_war")
+
+[node name="MMORPGNetworkPanel" type="CanvasLayer" parent="."]
+script = ExtResource("35_network_panel")
+
+[node name="CultivationRealm" type="Node3D" parent="."]
+script = ExtResource("36_cultivation_realm")
+[node name="OnboardingGuide" type="Node" parent="."]
+script = ExtResource("41_onboard")
+
+[node name="StoryLayer" type="CanvasLayer" parent="."]
+script = ExtResource("42_story")

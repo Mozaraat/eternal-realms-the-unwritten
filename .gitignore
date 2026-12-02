@@ -1,0 +1,29 @@
+# Godot 4 — commit the project, never the editor cache or builds.
+.godot/
+.mono/
+*.translation
+export_credentials.cfg
+
+# Exported builds and validation exports
+build/
+.export-runtime-validation/
+*.exe
+*.pck
+
+# Logs
+*.log
+
+# Editor slice backups (not part of the build)
+.dungeon_slice_backup_*/
+_stage_a_backups/
+
+# Python backend caches / virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.DS_Store

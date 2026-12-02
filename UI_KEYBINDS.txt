@@ -1,0 +1,36 @@
+In-game keys (physical keyboard positions)
+==========================================
+Menus
+  I     Inventory
+  Tab   Skills
+  J     Quests
+  U     Titles
+  G     Guild
+  L     Journal
+  H     Character
+  C     The Unwritten (Chronicle)
+  F7    Toggle controls hint
+  T     Realm chat
+  M     World map
+  N     Dungeon campaign
+  Esc   Close panel / pause
+  F2    Network panel
+
+Gameplay
+  WASD  Move
+  Space Jump
+  LMB/K Attack
+  RMB   Guard (hold)
+  E     Interact / advance dialogue
+  Q     Use potion
+  B     Fish
+  V     Stealth
+  Z     Cast element
+  X     Cycle element
+  Y     Cycle cultivation path
+  O     Cultivation breakthrough
+  P     Appraise
+  F5    Quick save
+  F9    Quick load
+
+Keys use physical positions (QWERTY seat) so they work on non-US layouts.

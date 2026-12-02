@@ -1,0 +1,46 @@
+# .qoderignore - keep AI context small and focused on the game's source.
+# Syntax follows .gitignore. Paths are relative to this project root.
+
+# --- Godot editor cache (rebuilt automatically, ~326 MB) ---
+.godot/
+.mono/
+*.translation
+
+# --- Exported builds / test exports (~110 MB) ---
+build/
+.export-runtime-validation/
+*.exe
+*.pck
+*.console.exe
+export_credentials.cfg
+
+# --- Editor backups and slices ---
+.dungeon_slice_backup_*/
+_stage_a_backups/
+*.bak
+*~
+
+# --- Logs and generated diagnostics ---
+*.log
+logs/
+captures/
+
+# --- Raw 3D / art source files (runtime assets stay tracked) ---
+*.blend
+*.blend1
+*.fbx
+*.obj
+*.mtl
+*.max
+*.ma
+*.mb
+*.psd
+*.kra
+
+# --- Godot import sidecars (regenerated on open) ---
+*.import
+
+# --- OS / editor junk ---
+Thumbs.db
+desktop.ini
+.DS_Store

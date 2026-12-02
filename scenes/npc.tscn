@@ -1,0 +1,37 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://entities/npc.gd" id="1_npc"]
+[ext_resource type="Script" path="res://entities/character_model.gd" id="2_model"]
+[ext_resource type="Script" path="res://core/health_component.gd" id="3_health"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_npc"]
+radius = 0.35
+height = 1.7
+
+[node name="NPC" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_npc")
+
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("2_model")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_npc")
+
+[node name="NameLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
+pixel_size = 0.0055
+billboard = 1
+no_depth_test = false
+modulate = Color(1, 0.95, 0.75, 1)
+outline_modulate = Color(0, 0, 0, 0.9)
+text = "Villager"
+font_size = 40
+outline_size = 12
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("3_health")
+max_health = 85.0
+current_health = 85.0

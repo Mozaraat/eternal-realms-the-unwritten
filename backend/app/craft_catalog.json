@@ -1,0 +1,283 @@
+{
+  "smelt_iron": {
+    "inputs": {
+      "iron_ore": 2
+    },
+    "output": "iron_ingot",
+    "output_quantity": 1
+  },
+  "forge_iron_sword": {
+    "inputs": {
+      "iron_ingot": 3,
+      "wood_log": 1
+    },
+    "output": "iron_sword",
+    "output_quantity": 1
+  },
+  "forge_iron_chestplate": {
+    "inputs": {
+      "iron_ingot": 6,
+      "wood_log": 1
+    },
+    "output": "iron_chestplate",
+    "output_quantity": 1
+  },
+  "brew_healing": {
+    "inputs": {
+      "moonpetal": 2,
+      "slime_gel": 1
+    },
+    "output": "healing_potion",
+    "output_quantity": 2
+  },
+  "smelt_copper": {
+    "inputs": {
+      "copper_ore": 2
+    },
+    "output": "copper_ingot",
+    "output_quantity": 1
+  },
+  "smelt_silver": {
+    "inputs": {
+      "silver_ore": 2
+    },
+    "output": "silver_ingot",
+    "output_quantity": 1
+  },
+  "smelt_gold": {
+    "inputs": {
+      "gold_ore": 2
+    },
+    "output": "gold_ingot",
+    "output_quantity": 1
+  },
+  "craft_redwood_longbow": {
+    "inputs": {
+      "redwood_heartwood": 3,
+      "silver_ingot": 2,
+      "leather_strip": 2
+    },
+    "output": "redwood_longbow",
+    "output_quantity": 1
+  },
+  "brew_glowcap_tonic": {
+    "inputs": {
+      "glowcap": 2,
+      "wild_berries": 2,
+      "moonpetal": 1
+    },
+    "output": "healing_potion",
+    "output_quantity": 2
+  },
+  "leather_strip": {
+    "inputs": {
+      "wolf_pelt": 1
+    },
+    "output": "leather_strip",
+    "output_quantity": 2
+  },
+  "fang_dagger": {
+    "inputs": {
+      "wolf_fang": 3,
+      "leather_strip": 1
+    },
+    "output": "fang_dagger",
+    "output_quantity": 1
+  },
+  "wolf_leather": {
+    "inputs": {
+      "wolf_pelt": 4,
+      "leather_strip": 2
+    },
+    "output": "wolf_leather",
+    "output_quantity": 1
+  },
+  "make_rod": {
+    "inputs": {
+      "wood_log": 2,
+      "leather_strip": 1
+    },
+    "output": "fishing_rod",
+    "output_quantity": 1
+  },
+  "cook_trout": {
+    "inputs": {
+      "fish_trout": 1,
+      "moonpetal": 1
+    },
+    "output": "cooked_trout",
+    "output_quantity": 1
+  },
+  "cook_bass": {
+    "inputs": {
+      "fish_bass": 1,
+      "moonpetal": 1
+    },
+    "output": "cooked_bass",
+    "output_quantity": 1
+  },
+  "fish_stew": {
+    "inputs": {
+      "fish_trout": 1,
+      "fish_bass": 1,
+      "seaweed": 1
+    },
+    "output": "fish_stew",
+    "output_quantity": 1
+  },
+  "royal_potion": {
+    "inputs": {
+      "royal_slime_gel": 1,
+      "slime_core": 1,
+      "moonpetal": 2
+    },
+    "output": "healing_potion",
+    "output_quantity": 5
+  },
+  "enchant_blade": {
+    "inputs": {
+      "mana_crystal": 2,
+      "ectoplasm": 1,
+      "iron_ingot": 1
+    },
+    "output": "iron_sword",
+    "output_quantity": 1
+  },
+  "forge_copper_axe": {
+    "inputs": {
+      "copper_ingot": 2,
+      "wood_log": 1
+    },
+    "output": "copper_axe",
+    "output_quantity": 1
+  },
+  "forge_ash_spear": {
+    "inputs": {
+      "iron_ingot": 1,
+      "wood_log": 2
+    },
+    "output": "ash_spear",
+    "output_quantity": 1
+  },
+  "forge_stone_maul": {
+    "inputs": {
+      "iron_ore": 3,
+      "wood_log": 2
+    },
+    "output": "stone_maul",
+    "output_quantity": 1
+  },
+  "craft_shortbow": {
+    "inputs": {
+      "wood_log": 3,
+      "leather_strip": 2
+    },
+    "output": "shortbow",
+    "output_quantity": 1
+  },
+  "craft_apprentice_staff": {
+    "inputs": {
+      "wood_log": 2,
+      "mana_crystal": 1
+    },
+    "output": "apprentice_staff",
+    "output_quantity": 1
+  },
+  "forge_iron_battleaxe": {
+    "inputs": {
+      "iron_ingot": 5,
+      "wood_log": 2,
+      "leather_strip": 1
+    },
+    "output": "iron_battleaxe",
+    "output_quantity": 1
+  },
+  "forge_iron_lance": {
+    "inputs": {
+      "iron_ingot": 3,
+      "wood_log": 2
+    },
+    "output": "iron_lance",
+    "output_quantity": 1
+  },
+  "forge_iron_warhammer": {
+    "inputs": {
+      "iron_ingot": 6,
+      "wood_log": 2
+    },
+    "output": "iron_warhammer",
+    "output_quantity": 1
+  },
+  "forge_paired_fangs": {
+    "inputs": {
+      "wolf_fang": 5,
+      "leather_strip": 2,
+      "iron_ingot": 1
+    },
+    "output": "paired_fang_daggers",
+    "output_quantity": 1
+  },
+  "forge_deepforged_cleaver": {
+    "inputs": {
+      "moonstone_ore": 4,
+      "dragonbone": 1,
+      "iron_ingot": 5
+    },
+    "output": "deepforged_cleaver",
+    "output_quantity": 1
+  },
+  "forge_tidecaller_trident": {
+    "inputs": {
+      "ancient_scale": 2,
+      "tide_fang": 2,
+      "iron_ingot": 4
+    },
+    "output": "tidecaller_trident",
+    "output_quantity": 1
+  },
+  "forge_catacomb_breaker": {
+    "inputs": {
+      "dragonbone": 2,
+      "abyssal_chitin": 4,
+      "moonstone_ore": 3
+    },
+    "output": "catacomb_breaker",
+    "output_quantity": 1
+  },
+  "enchant_voidweaver_staff": {
+    "inputs": {
+      "heart_of_depths": 1,
+      "runebound_core": 2,
+      "voidsilk": 3
+    },
+    "output": "voidweaver_staff",
+    "output_quantity": 1
+  },
+  "craft_prism_longbow": {
+    "inputs": {
+      "prism_shard": 5,
+      "moonstone_ore": 3,
+      "voidsilk": 2
+    },
+    "output": "prism_longbow",
+    "output_quantity": 1
+  },
+  "enchant_rune_wand": {
+    "inputs": {
+      "mana_crystal": 3,
+      "rune_fragment": 2,
+      "wood_log": 1
+    },
+    "output": "rune_wand",
+    "output_quantity": 1
+  },
+  "forge_ember_staff": {
+    "inputs": {
+      "cinder_core": 3,
+      "mana_crystal": 3,
+      "wood_log": 2
+    },
+    "output": "ember_staff",
+    "output_quantity": 1
+  }
+}

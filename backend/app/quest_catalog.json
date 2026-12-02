@@ -1,0 +1,915 @@
+{
+  "q_arrival": {
+    "title": "A Strange Arrival",
+    "giver": "Old Man Thoren",
+    "turn_in": "Elara",
+    "prereq": [],
+    "objectives": [
+      {
+        "type": "talk",
+        "target": "Elara",
+        "count": 1,
+        "text": "Speak with Elara"
+      }
+    ],
+    "rewards": {
+      "gold": 30,
+      "items": [
+        {
+          "id": "healing_potion",
+          "count": 2
+        }
+      ],
+      "skills": {
+        "exploration": 0.5
+      }
+    }
+  },
+  "q_slimes": {
+    "title": "Slime Trouble",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_arrival"
+    ],
+    "objectives": [
+      {
+        "type": "kill",
+        "target": "slime",
+        "count": 3,
+        "text": "Defeat slimes"
+      }
+    ],
+    "rewards": {
+      "gold": 45,
+      "items": [
+        {
+          "id": "healing_potion",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "swordsmanship": 0.8,
+        "precision": 0.4
+      },
+      "title": "Slime Slayer",
+      "reputation": {
+        "elyndor": 5
+      }
+    }
+  },
+  "q_ore": {
+    "title": "Ore for the Forge",
+    "giver": "Gorrim the Smith",
+    "turn_in": "Gorrim the Smith",
+    "prereq": [
+      "q_arrival"
+    ],
+    "objectives": [
+      {
+        "type": "collect",
+        "target": "iron_ore",
+        "count": 4,
+        "text": "Collect Iron Ore"
+      }
+    ],
+    "rewards": {
+      "gold": 35,
+      "items": [],
+      "skills": {
+        "mining": 1.0
+      },
+      "keep_items": true,
+      "reputation": {
+        "elyndor": 4
+      }
+    }
+  },
+  "q_blade": {
+    "title": "Forge Your Blade",
+    "giver": "Gorrim the Smith",
+    "turn_in": "Gorrim the Smith",
+    "prereq": [
+      "q_ore"
+    ],
+    "objectives": [
+      {
+        "type": "craft",
+        "target": "iron_ingot",
+        "count": 3,
+        "text": "Smelt Iron Ingots"
+      },
+      {
+        "type": "craft",
+        "target": "iron_sword",
+        "count": 1,
+        "text": "Forge an Iron Sword"
+      }
+    ],
+    "rewards": {
+      "gold": 60,
+      "items": [],
+      "skills": {
+        "smithing": 2.0
+      },
+      "title": "Apprentice Smith",
+      "reputation": {
+        "elyndor": 4
+      }
+    }
+  },
+  "q_herbs": {
+    "title": "Herbal Remedy",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_slimes"
+    ],
+    "objectives": [
+      {
+        "type": "collect",
+        "target": "moonpetal",
+        "count": 4,
+        "text": "Gather Moonpetal"
+      },
+      {
+        "type": "craft",
+        "target": "healing_potion",
+        "count": 2,
+        "text": "Brew Healing Potions"
+      }
+    ],
+    "rewards": {
+      "gold": 55,
+      "items": [],
+      "skills": {
+        "alchemy": 2.0,
+        "herbalism": 1.0
+      },
+      "title": "Herb Gatherer",
+      "reputation": {
+        "elyndor": 4
+      }
+    }
+  },
+  "q_timber": {
+    "title": "Timber for Borin",
+    "giver": "Borin",
+    "turn_in": "Borin",
+    "prereq": [],
+    "objectives": [
+      {
+        "type": "collect",
+        "target": "wood_log",
+        "count": 5,
+        "text": "Collect Wood Logs"
+      }
+    ],
+    "rewards": {
+      "gold": 40,
+      "items": [],
+      "skills": {
+        "woodcutting": 1.5
+      }
+    }
+  },
+  "q_spire": {
+    "title": "The Spire's Invitation",
+    "giver": "Old Man Thoren",
+    "turn_in": "Archmage Lira",
+    "prereq": [
+      "q_warlord"
+    ],
+    "objectives": [
+      {
+        "type": "visit",
+        "target": "Arcane Spire",
+        "count": 1,
+        "text": "Reach the Arcane Spire"
+      },
+      {
+        "type": "talk",
+        "target": "Archmage Lira",
+        "count": 1,
+        "text": "Speak with Archmage Lira"
+      }
+    ],
+    "rewards": {
+      "gold": 90,
+      "items": [],
+      "skills": {
+        "exploration": 3.0
+      },
+      "title": "Spire Initiate",
+      "reputation": {
+        "arcane_spire": 8
+      }
+    }
+  },
+  "q_king_slime": {
+    "title": "The Gelatin King",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_slimes"
+    ],
+    "objectives": [
+      {
+        "type": "kill",
+        "target": "king_slime",
+        "count": 1,
+        "text": "Defeat the King Slime"
+      }
+    ],
+    "rewards": {
+      "gold": 100,
+      "items": [
+        {
+          "id": "royal_slime_gel",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "swordsmanship": 1.5
+      },
+      "title": "Slime Slayer"
+    }
+  },
+  "q_alpha_wolf": {
+    "title": "Hunt the Alpha",
+    "giver": "Old Man Thoren",
+    "turn_in": "Old Man Thoren",
+    "prereq": [
+      "q_king_slime"
+    ],
+    "objectives": [
+      {
+        "type": "kill",
+        "target": "alpha_wolf",
+        "count": 1,
+        "text": "Defeat the Alpha Wolf"
+      }
+    ],
+    "rewards": {
+      "gold": 130,
+      "items": [
+        {
+          "id": "alpha_fang",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "swordsmanship": 1.2,
+        "exploration": 0.8
+      }
+    }
+  },
+  "q_warlord": {
+    "title": "Warlord of the Road",
+    "giver": "Gorrim the Smith",
+    "turn_in": "Gorrim the Smith",
+    "prereq": [
+      "q_alpha_wolf"
+    ],
+    "objectives": [
+      {
+        "type": "kill",
+        "target": "bandit_warlord",
+        "count": 1,
+        "text": "Defeat the Bandit Warlord"
+      }
+    ],
+    "rewards": {
+      "gold": 160,
+      "items": [
+        {
+          "id": "captain_badge",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "smithing": 1.0,
+        "swordsmanship": 1.5
+      },
+      "title": "Unyielding",
+      "reputation": {
+        "elyndor": 12,
+        "bandits": -8
+      }
+    }
+  },
+  "q_cores": {
+    "title": "Cores of Power",
+    "giver": "Archmage Lira",
+    "turn_in": "Archmage Lira",
+    "prereq": [
+      "q_spire"
+    ],
+    "objectives": [
+      {
+        "type": "collect",
+        "target": "slime_core",
+        "count": 2,
+        "text": "Collect Slime Cores"
+      }
+    ],
+    "rewards": {
+      "gold": 120,
+      "items": [
+        {
+          "id": "iron_sword",
+          "count": 1,
+          "grade": 3
+        }
+      ],
+      "skills": {
+        "swordsmanship": 2.0
+      },
+      "title": "Core Hunter",
+      "reputation": {
+        "arcane_spire": 6
+      }
+    }
+  },
+  "q_mountain_wake": {
+    "title": "The Mountain's Wake",
+    "giver": "Gorrim the Smith",
+    "turn_in": "Gorrim the Smith",
+    "prereq": [
+      "q_ore"
+    ],
+    "objectives": [
+      {
+        "type": "kill",
+        "target": "stone_crawler",
+        "count": 3,
+        "text": "Defeat Stone Crawlers"
+      },
+      {
+        "type": "collect",
+        "target": "chitin",
+        "count": 2,
+        "text": "Recover crawler chitin"
+      }
+    ],
+    "rewards": {
+      "gold": 110,
+      "items": [
+        {
+          "id": "iron_ore",
+          "count": 3
+        }
+      ],
+      "skills": {
+        "mining": 1.5,
+        "exploration": 1.0
+      }
+    }
+  },
+  "q_heartlands_provisions": {
+    "title": "Provisions for the Heartlands",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_arrival"
+    ],
+    "objectives": [
+      {
+        "type": "collect",
+        "target": "fish_trout",
+        "count": 2,
+        "text": "Bring in two river trout"
+      },
+      {
+        "type": "collect",
+        "target": "wood_log",
+        "count": 3,
+        "text": "Gather three sound logs"
+      },
+      {
+        "type": "craft",
+        "target": "healing_potion",
+        "count": 1,
+        "text": "Prepare a healing potion"
+      }
+    ],
+    "rewards": {
+      "gold": 85,
+      "items": [
+        {
+          "id": "healing_potion",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "fishing": 0.8,
+        "woodcutting": 0.8,
+        "alchemy": 0.8
+      },
+      "reputation": {
+        "elyndor": 7
+      }
+    }
+  },
+  "q_heartlands_wayfarer": {
+    "title": "The Heartlands Wayfarer",
+    "giver": "Old Man Thoren",
+    "turn_in": "Old Man Thoren",
+    "prereq": [
+      "q_spire"
+    ],
+    "objectives": [
+      {
+        "type": "visit",
+        "target": "Whispering Woods",
+        "count": 1,
+        "text": "Explore the Whispering Woods"
+      },
+      {
+        "type": "visit",
+        "target": "Mirrorwater Basin",
+        "count": 1,
+        "text": "Explore Mirrorwater Basin"
+      },
+      {
+        "type": "visit",
+        "target": "Ironback Range",
+        "count": 1,
+        "text": "Explore the Ironback Range"
+      }
+    ],
+    "rewards": {
+      "gold": 120,
+      "items": [
+        {
+          "id": "mana_crystal",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "exploration": 2.0,
+        "knowledge": 1.0
+      },
+      "title": "Pathfinder",
+      "reputation": {
+        "elyndor": 8
+      }
+    }
+  },
+  "q_expedition_supplies": {
+    "title": "Supplies for the Descent",
+    "giver": "Gorrim the Smith",
+    "turn_in": "Gorrim the Smith",
+    "prereq": [
+      "q_heartlands_wayfarer"
+    ],
+    "objectives": [
+      {
+        "type": "craft",
+        "target": "iron_ingot",
+        "count": 3,
+        "text": "Smelt three iron ingots"
+      },
+      {
+        "type": "craft",
+        "target": "healing_potion",
+        "count": 2,
+        "text": "Prepare two healing potions"
+      }
+    ],
+    "rewards": {
+      "gold": 150,
+      "items": [
+        {
+          "id": "iron_ingot",
+          "count": 2
+        }
+      ],
+      "skills": {
+        "smithing": 1.5,
+        "alchemy": 1.0
+      },
+      "reputation": {
+        "elyndor": 10
+      }
+    }
+  },
+  "q_heartlands_trail": {
+    "title": "Tracks Beyond the Fields",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_arrival"
+    ],
+    "objectives": [
+      {
+        "type": "visit",
+        "target": "Whispering Woods",
+        "count": 1,
+        "text": "Explore Whispering Woods"
+      },
+      {
+        "type": "collect",
+        "target": "moonpetal",
+        "count": 4,
+        "text": "Gather Moonpetal"
+      },
+      {
+        "type": "kill",
+        "target": "slime",
+        "count": 3,
+        "text": "Defeat slimes on the trail"
+      }
+    ],
+    "rewards": {
+      "gold": 70,
+      "items": [
+        {
+          "id": "healing_potion",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "exploration": 1.0,
+        "herbalism": 1.0,
+        "swordsmanship": 0.5
+      },
+      "reputation": {
+        "elyndor": 6
+      }
+    }
+  },
+  "q_heartlands_descent": {
+    "title": "The First Descent",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_heartlands_trail",
+      "q_blade",
+      "q_herbs"
+    ],
+    "objectives": [
+      {
+        "type": "dungeon",
+        "target": "elyndor_floor_1",
+        "count": 1,
+        "text": "Defeat the Gel Guardian on Floor 1"
+      }
+    ],
+    "rewards": {
+      "gold": 180,
+      "items": [
+        {
+          "id": "mana_crystal",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "knowledge": 1.5,
+        "exploration": 1.0,
+        "swordsmanship": 1.0
+      },
+      "title": "Heartlands Delver",
+      "reputation": {
+        "elyndor": 12
+      }
+    }
+  },
+  "q_tide_below": {
+    "title": "The Tide Below",
+    "giver": "Elara",
+    "turn_in": "Elara",
+    "prereq": [
+      "q_spire"
+    ],
+    "objectives": [
+      {
+        "type": "visit",
+        "target": "Mirror Pond",
+        "count": 1,
+        "text": "Investigate Mirror Pond"
+      },
+      {
+        "type": "kill",
+        "target": "tide_serpent",
+        "count": 1,
+        "text": "Defeat the Tide Serpent"
+      }
+    ],
+    "rewards": {
+      "gold": 200,
+      "items": [
+        {
+          "id": "serpent_scale",
+          "count": 2
+        },
+        {
+          "id": "heart_of_depths",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "fishing": 1.5,
+        "exploration": 1.5
+      },
+      "title": "Tidewalker",
+      "reputation": {
+        "elyndor": 10,
+        "wilderness": 4
+      }
+    }
+  },
+  "q_ledger_fading": {
+    "title": "The Fading Margins",
+    "giver": "Archmage Lira",
+    "turn_in": "Archmage Lira",
+    "prereq": [
+      "q_spire"
+    ],
+    "objectives": [
+      {
+        "type": "talk",
+        "target": "Archmage Lira",
+        "count": 1,
+        "text": "Hear Lira's warning"
+      }
+    ],
+    "rewards": {
+      "gold": 140,
+      "items": [
+        {
+          "id": "mana_crystal",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "knowledge": 1.5,
+        "ancient_lore": 1.0
+      },
+      "reputation": {
+        "arcane_spire": 6
+      }
+    }
+  },
+  "q_heart_of_depths": {
+    "title": "The Plug in the Dam",
+    "giver": "Archmage Lira",
+    "turn_in": "Archmage Lira",
+    "prereq": [
+      "q_tide_below"
+    ],
+    "objectives": [
+      {
+        "type": "collect",
+        "target": "heart_of_depths",
+        "count": 1,
+        "text": "Bring the Heart of Depths to Lira"
+      }
+    ],
+    "rewards": {
+      "gold": 200,
+      "items": [],
+      "skills": {
+        "knowledge": 1.5,
+        "ancient_lore": 1.5
+      },
+      "title": "Keeper of the Depths",
+      "reputation": {
+        "arcane_spire": 10
+      }
+    }
+  },
+  "q_archive_seals": {
+    "title": "The Archive Seals",
+    "giver": "Archmage Lira",
+    "turn_in": "Archmage Lira",
+    "prereq": [
+      "q_heart_of_depths",
+      "q_ledger_fading"
+    ],
+    "objectives": [
+      {
+        "type": "seal",
+        "target": "seal_1",
+        "count": 1,
+        "text": "Answer the first seal"
+      },
+      {
+        "type": "seal",
+        "target": "seal_2",
+        "count": 1,
+        "text": "Answer the second seal"
+      },
+      {
+        "type": "seal",
+        "target": "seal_3",
+        "count": 1,
+        "text": "Answer the third seal"
+      }
+    ],
+    "rewards": {
+      "gold": 260,
+      "items": [
+        {
+          "id": "rune_fragment",
+          "count": 3
+        }
+      ],
+      "skills": {
+        "knowledge": 2.0,
+        "ancient_lore": 2.0
+      },
+      "title": "Truth-Bearer",
+      "reputation": {
+        "arcane_spire": 15
+      }
+    }
+  },
+  "q_margin": {
+    "title": "The Margin",
+    "giver": "Archmage Lira",
+    "turn_in": "Archmage Lira",
+    "prereq": [
+      "q_archive_seals",
+      "q_ledger_fading"
+    ],
+    "objectives": [
+      {
+        "type": "margin",
+        "target": "confront",
+        "count": 1,
+        "text": "Face the Margin in the Archive hall"
+      }
+    ],
+    "rewards": {
+      "gold": 300,
+      "items": [
+        {
+          "id": "heart_of_depths",
+          "count": 1
+        }
+      ],
+      "skills": {
+        "ancient_lore": 3.0,
+        "knowledge": 2.0
+      },
+      "reputation": {
+        "arcane_spire": 20
+      }
+    }
+  },
+  "q_second_line": {
+    "title": "The Second Line",
+    "giver": "Old Man Thoren",
+    "turn_in": "Old Man Thoren",
+    "prereq": [
+      "q_margin"
+    ],
+    "requires_outcome": {
+      "finale": "held"
+    },
+    "objectives": [
+      {
+        "type": "visit",
+        "target": "Barley Field",
+        "count": 1,
+        "text": "Walk the barley field east of Elyndor"
+      },
+      {
+        "type": "talk",
+        "target": "The First Unwritten",
+        "count": 1,
+        "text": "Speak with the First Unwritten"
+      },
+      {
+        "type": "talk",
+        "target": "The Second Unwritten",
+        "count": 1,
+        "text": "Speak with the Second Unwritten"
+      },
+      {
+        "type": "talk",
+        "target": "The Third Unwritten",
+        "count": 1,
+        "text": "Speak with the Third Unwritten"
+      }
+    ],
+    "rewards": {
+      "gold": 250,
+      "items": [],
+      "skills": {
+        "exploration": 2.0,
+        "knowledge": 2.0
+      },
+      "title": "Keeper of the Second Line",
+      "reputation": {
+        "elyndor": 20
+      }
+    }
+  },
+  "q_two_invitations": {
+    "title": "Two Invitations",
+    "giver": "Old Man Thoren",
+    "turn_in": "Old Man Thoren",
+    "prereq": [
+      "q_warlord"
+    ],
+    "objectives": [
+      {
+        "type": "talk",
+        "target": "Azure Envoy",
+        "count": 1,
+        "text": "Speak with the Azure Envoy"
+      },
+      {
+        "type": "talk",
+        "target": "Crimson Envoy",
+        "count": 1,
+        "text": "Speak with the Crimson Envoy"
+      }
+    ],
+    "rewards": {
+      "gold": 180,
+      "items": [],
+      "skills": {
+        "knowledge": 1.0
+      },
+      "reputation": {
+        "elyndor": 6
+      }
+    }
+  },
+  "q_azure_path": {
+    "title": "The Azure Answer",
+    "giver": "Old Man Thoren",
+    "turn_in": "Azure Envoy",
+    "prereq": [
+      "q_two_invitations"
+    ],
+    "requires_outcome": {
+      "sect": "azure"
+    },
+    "exclusive_group": "sect_choice",
+    "objectives": [
+      {
+        "type": "talk",
+        "target": "Azure Envoy",
+        "count": 1,
+        "text": "Accept the Azure Envoy's offer"
+      }
+    ],
+    "rewards": {
+      "gold": 220,
+      "items": [
+        {
+          "id": "iron_sword",
+          "count": 1,
+          "grade": 3
+        }
+      ],
+      "skills": {
+        "swordsmanship": 2.0
+      },
+      "title": "Azure Blade",
+      "reputation": {
+        "azure_sword_hall": 12
+      }
+    }
+  },
+  "q_crimson_path": {
+    "title": "The Crimson Answer",
+    "giver": "Old Man Thoren",
+    "turn_in": "Crimson Envoy",
+    "prereq": [
+      "q_two_invitations"
+    ],
+    "requires_outcome": {
+      "sect": "crimson"
+    },
+    "exclusive_group": "sect_choice",
+    "objectives": [
+      {
+        "type": "talk",
+        "target": "Crimson Envoy",
+        "count": 1,
+        "text": "Accept the Crimson Envoy's offer"
+      }
+    ],
+    "rewards": {
+      "gold": 220,
+      "items": [
+        {
+          "id": "mana_crystal",
+          "count": 2
+        }
+      ],
+      "skills": {
+        "elemental_magic": 2.0
+      },
+      "title": "Crimson Phoenix",
+      "reputation": {
+        "crimson_phoenix_pavilion": 12
+      }
+    }
+  }
+}

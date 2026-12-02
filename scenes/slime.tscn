@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://entities/slime.gd" id="1_slime"]
+[ext_resource type="Script" path="res://core/health_component.gd" id="2_health"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_slime"]
+radius = 0.45
+height = 0.95
+
+[node name="Slime" type="CharacterBody3D"]
+collision_layer = 8
+collision_mask = 1
+script = ExtResource("1_slime")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+shape = SubResource("CapsuleShape3D_slime")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+pixel_size = 0.005
+billboard = 1
+no_depth_test = true
+modulate = Color(0.6, 1, 0.6, 1)
+outline_modulate = Color(0, 0, 0, 0.9)
+text = "Slime"
+font_size = 32
+outline_size = 10
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+max_health = 40.0

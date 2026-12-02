@@ -1,0 +1,43 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://entities/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://core/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://systems/skill_system.gd" id="3_skills"]
+[ext_resource type="Script" path="res://entities/character_model.gd" id="4_model"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.2
+height = 1.0
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+floor_max_angle = 0.9599
+floor_snap_length = 0.4
+script = ExtResource("1_player")
+
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("4_model")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="CameraPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
+spring_length = 4.6
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
+current = true
+fov = 72.0
+near = 0.08
+far = 700.0
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+max_health = 100.0
+
+[node name="SkillSystem" type="Node" parent="."]
+script = ExtResource("3_skills")

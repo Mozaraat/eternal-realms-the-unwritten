@@ -1,0 +1,18 @@
+Near-ready vertical slice checklist
+===================================
+[x] Boot → New Game / Continue
+[x] InputMap menu + gameplay actions
+[x] UIStack modal management
+[x] Combat feedback + SFX blips
+[x] First-session onboarding tips
+[x] Autosave every 3 minutes
+[x] Quest markers on world map (objectives + turn-in)
+[x] Basic controller (left stick move, face buttons attack/jump/interact)
+[x] Pause-menu key rebind for core actions
+[x] Early combat/economy tuning (slime/wolf, starter gold, quest gold scale)
+[x] Respawn (R) + death closes UI
+
+Still optional for wider release:
+[ ] Full controller glyph UI
+[ ] 30-minute human playtest notes
+[ ] Deeper economy simulation pass

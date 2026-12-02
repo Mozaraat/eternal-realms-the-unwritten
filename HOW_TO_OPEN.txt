@@ -1,0 +1,23 @@
+ETERNAL REALMS: AWAKENED — Launch-ready package
+================================================
+
+Requires: Godot 4.7 (Forward Plus renderer)
+
+1. Unzip this archive.
+2. In Godot 4.7: Import / Open the folder that contains project.godot
+3. Wait for first-time import (shaders + assets).
+4. Press F5 (Play). Entry scene: scenes/boot.tscn
+5. Choose NEW JOURNEY or CONTINUE.
+
+Offline / single-player does not need PostgreSQL or the control plane.
+Backend services are only for production multiplayer.
+
+Repairs in this package:
+- GameManager starts in MENU (not PLAYING) so autoload sims idle on boot screen
+- Player placement deferred until spawn chunks exist
+- Boot forces visible mouse cursor
+- SeasonSystem multiplayer signal connect hardened
+- main.tscn: removed unused SeasonSystem ext_resource; load_steps fixed
+- foliage/terrain shaders: skip expensive far-distance work
+
+If the editor shows errors, copy the Debugger → Errors text and report them.

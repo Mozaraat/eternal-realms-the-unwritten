@@ -1,0 +1,32 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://networking/network_avatar.gd" id="1_script"]
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_avatar"]
+radius = 0.32
+height = 1.7
+radial_segments = 12
+rings = 5
+
+[sub_resource type="StandardMaterial3D" id="Material_avatar"]
+albedo_color = Color(0.24, 0.72, 0.88, 1)
+metallic = 0.12
+roughness = 0.55
+
+[node name="NetworkAvatar" type="CharacterBody3D"]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1_script")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.88, 0)
+mesh = SubResource("CapsuleMesh_avatar")
+surface_material_override/0 = SubResource("Material_avatar")
+
+[node name="NameTag" type="Label3D" parent="."]
+position = Vector3(0, 2.0, 0)
+billboard = 1
+font_size = 32
+outline_size = 8
+modulate = Color(0.85, 0.96, 1, 1)
+text = "Cultivator"

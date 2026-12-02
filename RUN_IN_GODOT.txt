@@ -1,0 +1,19 @@
+Eternal Realms: Awakened — Runnable project package
+====================================================
+
+REQUIREMENTS
+- Godot 4.7 (Forward Plus) — matches project.godot config/features
+
+HOW TO RUN
+1. Unzip this archive to a folder.
+2. Open Godot 4.7 → Import / Open
+3. Select the folder that contains project.godot
+4. Press F5 (or Play). Main scene: res://scenes/boot.tscn
+
+NOTES
+- First open may take a few minutes while Godot imports assets and compiles shaders.
+- Backend / PostgreSQL / multiplayer services are optional for single-player local play.
+- Shader micro-optimizations applied: foliage skips far-distance normal relief;
+  terrain skips micro-grain noise when far from camera.
+
+This package is the full uploaded Eternal Realms project, cleaned of editor cache.

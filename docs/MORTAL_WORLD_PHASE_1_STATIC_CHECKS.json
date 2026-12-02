@@ -1,0 +1,10 @@
+{
+  "gdscript_files": 185,
+  "scenes": 47,
+  "declared_class_names": 80,
+  "duplicate_class_names": {},
+  "scene_external_resource_paths": 91,
+  "missing_scene_external_resource_paths": [],
+  "world_coordinate_boundary_cases_passed": 7,
+  "godot_4_7_runtime_test": "not run: no Godot executable available"
+}

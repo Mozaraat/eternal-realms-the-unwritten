@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/damage_number.gd" id="1_dn"]
+
+[node name="DamageNumber" type="Label3D"]
+billboard = 1
+modulate = Color(1, 0.35, 0.3, 1)
+text = "12"
+font_size = 48
+script = ExtResource("1_dn")
